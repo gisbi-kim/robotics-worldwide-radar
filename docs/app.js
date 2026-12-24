@@ -187,7 +187,7 @@ const state = {
   rawGlobeData: null,
   syncLog: [],
   theme: localStorage.getItem("rw_theme") || "light",
-  lang: localStorage.getItem("rw_lang") || "ko",
+  lang: localStorage.getItem("rw_lang") || "en",
   bodyMode: "polished",
   selectedTs: null,
   lastStatus: null,
@@ -406,7 +406,7 @@ function syncUrlState(push = false) {
   if (state.pageSize !== 100) params.set("size", String(state.pageSize));
   if (state.view === "globe" && state.globeL1) params.set("gl1", state.globeL1);
   if (state.selectedTs) params.set("post", state.selectedTs);
-  if (state.lang && state.lang !== "ko") params.set("lang", state.lang);
+  if (state.lang && state.lang !== "en") params.set("lang", state.lang);
 
   const qs = params.toString();
   const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
