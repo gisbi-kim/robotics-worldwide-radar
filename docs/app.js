@@ -67,10 +67,8 @@ const I18N = {
     resetView: "⌖ 시점 초기화",
     allHotspotsBtn: "← 전체 핫스팟",
     hotspotsTitle: (n) => `글로벌 핫스팟 (${n}건 매핑)`,
-    hotspotsSub: "지구본 핀이나 아래 도시를 클릭해 공고를 확인하세요",
-    cityPostsSub: (n) => `이 지역의 공고 ${n}건`,
-    allInCountry: (c, n) => `${c} 전체 보기 (${n}건)`,
-    countryWideSuffix: "기타 지역",
+    hotspotsSub: "지구본 핀이나 아래 국가를 클릭해 공고를 확인하세요",
+    countryPostsSub: (n) => `이 국가의 공고 ${n}건`,
     clickPinHint: "핀을 클릭하면 공고 목록이 열립니다",
     edaTimelineTitle: "주간 카테고리별 공고 추이",
     edaTimelineSub: "전체 수집 기간 주간 카테고리별 공고 발생량",
@@ -186,10 +184,8 @@ const I18N = {
     resetView: "⌖ Reset View",
     allHotspotsBtn: "← All Hotspots",
     hotspotsTitle: (n) => `Global Hotspots (${n} mapped)`,
-    hotspotsSub: "Click any city below or pin on the 3D globe",
-    cityPostsSub: (n) => `${n} announcement(s) from this location`,
-    allInCountry: (c, n) => `All in ${c} (${n})`,
-    countryWideSuffix: "Country-wide",
+    hotspotsSub: "Select a country below or a pin on the globe",
+    countryPostsSub: (n) => `${n} announcement(s) from this country`,
     clickPinHint: "Click pin to view announcements",
     edaTimelineTitle: "Weekly Announcement Volume by Category",
     edaTimelineSub: "Full-history weekly announcement volume by category",
@@ -694,6 +690,41 @@ function matchesGlobeFilter(p, l1Filter) {
   if (l1Filter === "Jobs:academic") return p.l1_category === "Jobs" && p.l2_subcategory !== "Industry / Engineer";
   if (l1Filter === "Jobs:industry") return p.l1_category === "Jobs" && p.l2_subcategory === "Industry / Engineer";
   return p.l1_category === l1Filter;
+}
+
+function groupGlobeByCountry(data) {
+  const countries = new Map();
+  let total_mapped = 0;
+  for (const c of data.clusters) {
+    // Region-only announcements have no country to pin.
+    if (!c.country || c.country_code === "EU" || c.country === "Europe") continue;
+    let group = countries.get(c.country);
+    if (!group) {
+      group = {
+        country: c.country, country_code: c.country_code, label: c.country,
+        lat: c.lat, lng: c.lng, total: 0, by_l1: {}, posts: [], legacyLabels: [],
+      };
+      countries.set(c.country, group);
+    }
+    // Prefer the country coordinates, falling back to the busiest city.
+    if (!c.city) {
+      group.lat = c.lat;
+      group.lng = c.lng;
+    }
+    group.legacyLabels.push(c.label);
+    group.total += c.total;
+    total_mapped += c.total;
+    for (const [category, count] of Object.entries(c.by_l1)) {
+      group.by_l1[category] = (group.by_l1[category] || 0) + count;
+    }
+    for (const post of c.posts) group.posts.push({ ...post, _city: c.city });
+  }
+  const clusters = [...countries.values()].sort((a, b) => b.total - a.total);
+  for (const group of clusters) {
+    group.dominant_l1 = Object.keys(group.by_l1).sort((a, b) => group.by_l1[b] - group.by_l1[a])[0];
+    group.posts.sort((a, b) => Number(b.ts) - Number(a.ts));
+  }
+  return { total_mapped, clusters };
 }
 
 function filterStaticGlobe(l1Filter, upcomingOnly) {
@@ -1307,6 +1338,7 @@ async function initOrUpdateGlobe() {
     const qs = p.toString() ? `?${p.toString()}` : "";
     state.globeData = await api(`/api/globe${qs}`);
   }
+  state.globeData = groupGlobeByCountry(state.globeData);
   const gUp = $("#btnGlobeUpcoming");
   if (gUp) {
     gUp.textContent = t("globeUpcoming");
@@ -1340,12 +1372,12 @@ async function initOrUpdateGlobe() {
         return `<div style="background:#0b1120ee;border:1px solid rgba(255,255,255,0.2);padding:8px 10px;border-radius:8px;font-family:Inter,sans-serif;font-size:12px;">
           <div style="font-weight:700;margin-bottom:3px">${countryFlag(d.country_code)} ${esc(d.label)} (${d.total})</div>
           <div style="font-size:11px">${cats}</div>
-          <div style="font-size:10px;color:#94a3b8;margin-top:4px">Click pin to view announcements</div>
+          <div style="font-size:10px;color:#94a3b8;margin-top:4px">${esc(t("clickPinHint"))}</div>
         </div>`;
       })
       .onPointClick((d) => {
         g.pointOfView({ lat: d.lat, lng: d.lng, altitude: 1.35 }, 750);
-        renderGlobeClusterPosts(d, !d.city, true);
+        renderGlobeCountryPosts(d, true);
       })
       .ringLat("lat")
       .ringLng("lng")
@@ -1410,19 +1442,12 @@ function restoreGlobeSelection() {
     renderGlobeHotspots(false);
     return;
   }
-  if (state.globeLoc.startsWith("country:")) {
-    const country = state.globeLoc.slice("country:".length);
-    const match = state.globeData.clusters.find((c) => c.country === country);
-    if (match) {
-      renderGlobeClusterPosts(match, true, false);
-      return;
-    }
-  } else {
-    const match = state.globeData.clusters.find((c) => c.label === state.globeLoc);
-    if (match) {
-      renderGlobeClusterPosts(match, !match.city, false);
-      return;
-    }
+  const match = state.globeData.clusters.find((c) =>
+    state.globeLoc === `country:${c.country}` || c.legacyLabels.includes(state.globeLoc)
+  );
+  if (match) {
+    renderGlobeCountryPosts(match, false);
+    return;
   }
   state.globeLoc = "";
   renderGlobeHotspots(false);
@@ -1455,38 +1480,17 @@ function renderGlobeHotspots(updateUrl = false) {
       if (state.globeInstance) {
         state.globeInstance.pointOfView({ lat: c.lat, lng: c.lng, altitude: 1.35 }, 750);
       }
-      renderGlobeClusterPosts(c, !c.city, true);
+      renderGlobeCountryPosts(c, true);
     });
   });
 }
 
-function renderGlobeClusterPosts(cluster, wholeCountry = false, updateUrl = false) {
-  const showWholeCountry = wholeCountry || !cluster.city;
-  state.globeLoc = showWholeCountry && cluster.country ? `country:${cluster.country}` : cluster.label;
+function renderGlobeCountryPosts(cluster, updateUrl) {
+  state.globeLoc = `country:${cluster.country}`;
   if (updateUrl) syncUrlState(true);
-  let posts = cluster.posts;
-  let titleText = `${countryFlag(cluster.country_code)} ${cluster.label}`;
-
-  if (showWholeCountry && cluster.country && state.globeData) {
-    posts = state.globeData.clusters
-      .filter((c) => c.country === cluster.country)
-      .flatMap((c) => c.posts.map((p) => ({ ...p, _city: c.city })))
-      .sort((a, b) => Number(b.ts) - Number(a.ts));
-    titleText = `${countryFlag(cluster.country_code)} ${cluster.country}`;
-  }
-
-  const countryTotal = cluster.country && state.globeData
-    ? state.globeData.clusters.filter((c) => c.country === cluster.country).reduce((s, c) => s + c.total, 0)
-    : posts.length;
-
-  $("#inspectorTitle").textContent = titleText;
-  const subEl = $("#inspectorSub");
-  if (!showWholeCountry && cluster.country && countryTotal > posts.length) {
-    subEl.innerHTML = `${esc(t("cityPostsSub")(posts.length))} · <button class="link-btn" id="btnAllInCountry">${esc(t("allInCountry")(cluster.country, countryTotal))}</button>`;
-    $("#btnAllInCountry").addEventListener("click", () => renderGlobeClusterPosts(cluster, true, true));
-  } else {
-    subEl.textContent = t("cityPostsSub")(posts.length);
-  }
+  const posts = cluster.posts;
+  $("#inspectorTitle").textContent = `${countryFlag(cluster.country_code)} ${cluster.country}`;
+  $("#inspectorSub").textContent = t("countryPostsSub")(posts.length);
   $("#btnInspectorReset").hidden = false;
 
   const body = $("#inspectorBody");
