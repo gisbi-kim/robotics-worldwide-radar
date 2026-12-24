@@ -80,6 +80,9 @@ const I18N = {
     bodyLabel: "공고 본문",
     bodyFormatted: "정돈 보기",
     bodyRaw: "원문",
+    polishedNote: "✦ 줄바꿈·링크 자동 정돈 (내용 변경 없음)",
+    polishedNoteTip: "메일의 줄바꿈·불릿·링크 표시만 읽기 쉽게 정돈했으며 원문 내용은 변경하지 않았습니다.",
+    rawNote: "원본 플레인 텍스트",
     legalDisclaimer: "법적 고지 / 기밀 안내 접어두기",
   },
   en: {
@@ -161,6 +164,9 @@ const I18N = {
     bodyLabel: "Announcement Body",
     bodyFormatted: "Polished",
     bodyRaw: "Raw",
+    polishedNote: "✦ Auto-formatted (text unaltered)",
+    polishedNoteTip: "Line wraps, bullets, and links are normalized for readability without changing the original wording.",
+    rawNote: "Original plain text",
     legalDisclaimer: "Legal / Confidentiality Disclaimer",
   },
 };
@@ -988,7 +994,10 @@ async function openDetailDrawer(ts, updateUrl = true) {
     ${post.topics?.length ? `<div class="topic-row">${post.topics.map((t) => `<span class="topic-tag">${esc(t)}</span>`).join("")}</div>` : ""}
     ${linksHtml ? `<div class="drawer-links">${linksHtml}</div>` : ""}
     <div class="drawer-body-head">
-      <span class="drawer-body-label">${esc(t("bodyLabel"))}</span>
+      <div class="drawer-body-left">
+        <span class="drawer-body-label">${esc(t("bodyLabel"))}</span>
+        <span class="polished-note" id="polishedNote" title="${esc(t("polishedNoteTip"))}">${esc(state.bodyMode === "raw" ? t("rawNote") : t("polishedNote"))}</span>
+      </div>
       <div class="body-mode-toggle">
         <button class="body-mode-btn ${state.bodyMode === "polished" ? "active" : ""}" data-bmode="polished">${esc(t("bodyFormatted"))}</button>
         <button class="body-mode-btn ${state.bodyMode === "raw" ? "active" : ""}" data-bmode="raw">${esc(t("bodyRaw"))}</button>
@@ -1003,6 +1012,8 @@ async function openDetailDrawer(ts, updateUrl = true) {
     btn.addEventListener("click", () => {
       state.bodyMode = btn.dataset.bmode;
       $("#drawerContent").querySelectorAll(".body-mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.bmode === state.bodyMode));
+      const note = $("#polishedNote");
+      if (note) note.textContent = state.bodyMode === "raw" ? t("rawNote") : t("polishedNote");
       const box = $("#drawerBodyBox");
       box.classList.toggle("is-raw", state.bodyMode === "raw");
       box.innerHTML = state.bodyMode === "raw" ? linkify(post.body || "(No body text)") : formatEmailBodyHtml(post.body);
