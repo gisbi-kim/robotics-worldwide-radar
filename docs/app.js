@@ -36,6 +36,8 @@ const I18N = {
     rotateOn: "⟳ 회전: 켜짐",
     rotateOff: "⟳ 회전: 꺼짐",
     globeUpcoming: "⏰ 마감 예정만",
+    globeJobsAcademic: "학계·학위",
+    globeJobsIndustry: "산업계 채용",
     resetView: "⌖ 시점 초기화",
     allHotspotsBtn: "← 전체 핫스팟",
     hotspotsTitle: (n) => `글로벌 핫스팟 (${n}건 매핑)`,
@@ -127,6 +129,8 @@ const I18N = {
     rotateOn: "⟳ Rotate: ON",
     rotateOff: "⟳ Rotate: OFF",
     globeUpcoming: "⏰ Open Deadlines",
+    globeJobsAcademic: "Academic Jobs",
+    globeJobsIndustry: "Industry Jobs",
     resetView: "⌖ Reset View",
     allHotspotsBtn: "← All Hotspots",
     hotspotsTitle: (n) => `Global Hotspots (${n} mapped)`,
@@ -579,6 +583,13 @@ function filterStaticPosts() {
   return { total, items: items.slice(start, start + state.pageSize) };
 }
 
+function matchesGlobeFilter(p, l1Filter) {
+  if (!l1Filter) return true;
+  if (l1Filter === "Jobs:academic") return p.l1_category === "Jobs" && p.l2_subcategory !== "Industry / Engineer";
+  if (l1Filter === "Jobs:industry") return p.l1_category === "Jobs" && p.l2_subcategory === "Industry / Engineer";
+  return p.l1_category === l1Filter;
+}
+
 function filterStaticGlobe(l1Filter, upcomingOnly) {
   if (!l1Filter && !upcomingOnly) return state.rawGlobeData;
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -586,7 +597,7 @@ function filterStaticGlobe(l1Filter, upcomingOnly) {
   let totalMapped = 0;
   for (const c of state.rawGlobeData.clusters) {
     const posts = c.posts.filter((p) => {
-      if (l1Filter && p.l1_category !== l1Filter) return false;
+      if (!matchesGlobeFilter(p, l1Filter)) return false;
       if (upcomingOnly && (!p.deadline || p.deadline < todayStr)) return false;
       return true;
     });
@@ -1249,10 +1260,17 @@ async function initOrUpdateGlobe() {
 }
 
 function renderGlobeControls() {
-  const cats = ["", ...Object.keys(state.taxonomy)];
+  const opts = [
+    { key: "", label: t("all") },
+    { key: "Jobs:academic", label: t("globeJobsAcademic") },
+    { key: "Jobs:industry", label: t("globeJobsIndustry") },
+    ...Object.keys(state.taxonomy)
+      .filter((k) => k !== "Jobs")
+      .map((k) => ({ key: k, label: l1Display(k) })),
+  ];
   const box = $("#globeCatFilters");
-  box.innerHTML = cats.map((c) => `
-    <button class="chip ${state.globeL1 === c ? "active" : ""}" data-gl1="${esc(c)}">${c ? esc(l1Display(c)) : esc(t("all"))}</button>
+  box.innerHTML = opts.map((o) => `
+    <button class="chip ${state.globeL1 === o.key ? "active" : ""}" data-gl1="${esc(o.key)}">${esc(o.label)}</button>
   `).join("");
   box.querySelectorAll("button").forEach((b) => {
     b.addEventListener("click", () => {

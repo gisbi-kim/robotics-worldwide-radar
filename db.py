@@ -338,7 +338,11 @@ def get_stats() -> dict[str, Any]:
 def get_globe_data(l1_filter: str = "", upcoming_only: bool = False) -> dict[str, Any]:
     clauses = ["lat IS NOT NULL", "lng IS NOT NULL"]
     params: list[Any] = []
-    if l1_filter:
+    if l1_filter == "Jobs:academic":
+        clauses.append("l1_category = 'Jobs' AND l2_subcategory != 'Industry / Engineer'")
+    elif l1_filter == "Jobs:industry":
+        clauses.append("l1_category = 'Jobs' AND l2_subcategory = 'Industry / Engineer'")
+    elif l1_filter:
         clauses.append("l1_category = ?")
         params.append(l1_filter)
     if upcoming_only:
