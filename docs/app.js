@@ -242,6 +242,7 @@ const state = {
   globeAutoRotate: true,
   globeL1: "",
   globeUpcoming: false,
+  globeLoc: "", // "" (All Hotspots), "country:<Country>", or "<Cluster Label>"
   charts: {},
   filters: {
     q: "",
@@ -455,6 +456,7 @@ function syncUrlState(push = false) {
   if (state.pageSize !== 100) params.set("size", String(state.pageSize));
   if (state.view === "globe" && state.globeL1) params.set("gl1", state.globeL1);
   if (state.view === "globe" && state.globeUpcoming) params.set("gdl", "1");
+  if (state.view === "globe" && state.globeLoc) params.set("gloc", state.globeLoc);
   if (state.selectedTs) params.set("post", state.selectedTs);
   if (state.lang && state.lang !== "en") params.set("lang", state.lang);
 
@@ -489,6 +491,7 @@ function readUrlState() {
   };
   state.globeL1 = params.get("gl1") || "";
   state.globeUpcoming = params.get("gdl") === "1";
+  state.globeLoc = params.get("gloc") || "";
   state.selectedTs = params.get("post") || null;
   state.page = Math.max(1, Number(params.get("page") || "1") || 1);
   const urlSize = Number(params.get("size") || "0");
@@ -502,6 +505,7 @@ function goHome() {
   state.page = 1;
   state.globeL1 = "";
   state.globeUpcoming = false;
+  state.globeLoc = "";
   $("#searchInput").value = "";
   closeDetailDrawer(false);
   switchView("feed", false);
@@ -1194,7 +1198,7 @@ async function initOrUpdateGlobe() {
     gUp.classList.toggle("active", state.globeUpcoming);
   }
   renderGlobeControls();
-  renderGlobeHotspots();
+  restoreGlobeSelection();
 
   const container = $("#globeContainer");
   if (!state.globeInstance && typeof Globe !== "undefined") {
@@ -1226,7 +1230,7 @@ async function initOrUpdateGlobe() {
       })
       .onPointClick((d) => {
         g.pointOfView({ lat: d.lat, lng: d.lng, altitude: 1.35 }, 750);
-        renderGlobeClusterPosts(d);
+        renderGlobeClusterPosts(d, !d.city, true);
       })
       .ringLat("lat")
       .ringLng("lng")
@@ -1285,7 +1289,33 @@ function renderGlobeControls() {
   `).join("");
 }
 
-function renderGlobeHotspots() {
+function restoreGlobeSelection() {
+  if (!state.globeData) return;
+  if (!state.globeLoc) {
+    renderGlobeHotspots(false);
+    return;
+  }
+  if (state.globeLoc.startsWith("country:")) {
+    const country = state.globeLoc.slice("country:".length);
+    const match = state.globeData.clusters.find((c) => c.country === country);
+    if (match) {
+      renderGlobeClusterPosts(match, true, false);
+      return;
+    }
+  } else {
+    const match = state.globeData.clusters.find((c) => c.label === state.globeLoc);
+    if (match) {
+      renderGlobeClusterPosts(match, !match.city, false);
+      return;
+    }
+  }
+  state.globeLoc = "";
+  renderGlobeHotspots(false);
+}
+
+function renderGlobeHotspots(updateUrl = false) {
+  state.globeLoc = "";
+  if (updateUrl) syncUrlState(true);
   $("#inspectorTitle").textContent = t("hotspotsTitle")(state.globeData.total_mapped);
   $("#inspectorSub").textContent = t("hotspotsSub");
   $("#btnInspectorReset").hidden = true;
@@ -1310,13 +1340,15 @@ function renderGlobeHotspots() {
       if (state.globeInstance) {
         state.globeInstance.pointOfView({ lat: c.lat, lng: c.lng, altitude: 1.35 }, 750);
       }
-      renderGlobeClusterPosts(c);
+      renderGlobeClusterPosts(c, !c.city, true);
     });
   });
 }
 
-function renderGlobeClusterPosts(cluster, wholeCountry = false) {
+function renderGlobeClusterPosts(cluster, wholeCountry = false, updateUrl = false) {
   const showWholeCountry = wholeCountry || !cluster.city;
+  state.globeLoc = showWholeCountry && cluster.country ? `country:${cluster.country}` : cluster.label;
+  if (updateUrl) syncUrlState(true);
   let posts = cluster.posts;
   let titleText = `${countryFlag(cluster.country_code)} ${cluster.label}`;
 
@@ -1336,7 +1368,7 @@ function renderGlobeClusterPosts(cluster, wholeCountry = false) {
   const subEl = $("#inspectorSub");
   if (!showWholeCountry && cluster.country && countryTotal > posts.length) {
     subEl.innerHTML = `${esc(t("cityPostsSub")(posts.length))} · <button class="link-btn" id="btnAllInCountry">${esc(t("allInCountry")(cluster.country, countryTotal))}</button>`;
-    $("#btnAllInCountry").addEventListener("click", () => renderGlobeClusterPosts(cluster, true));
+    $("#btnAllInCountry").addEventListener("click", () => renderGlobeClusterPosts(cluster, true, true));
   } else {
     subEl.textContent = t("cityPostsSub")(posts.length);
   }
@@ -1754,7 +1786,7 @@ function bindEvents() {
     closeDetailDrawer();
   });
 
-  $("#btnInspectorReset").addEventListener("click", renderGlobeHotspots);
+  $("#btnInspectorReset").addEventListener("click", () => renderGlobeHotspots(true));
   $("#btnGlobeUpcoming").addEventListener("click", () => {
     state.globeUpcoming = !state.globeUpcoming;
     syncUrlState(false);
@@ -1767,7 +1799,7 @@ function bindEvents() {
   });
   $("#btnResetGlobe").addEventListener("click", () => {
     if (state.globeInstance) state.globeInstance.pointOfView({ lat: 36, lng: 20, altitude: 2.15 }, 750);
-    renderGlobeHotspots();
+    renderGlobeHotspots(true);
   });
 
   $("#btnSync").addEventListener("click", async () => {
