@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -63,11 +65,26 @@ def _get_slack_config() -> tuple[str, str]:
     return token, channel_id
 
 
+def is_private_or_setup_message(rec: dict[str, Any]) -> bool:
+    """Reject internal Slack email-integration setup or Gmail forwarding confirmation messages."""
+    hay = f"{rec.get('title','')} {rec.get('body','')} {rec.get('sender','')}".lower()
+    markers = (
+        "@aprl",
+        ".slack.com",
+        "자동 전달",
+        "forwarding confirmation",
+        "이 주소로 전송되거나 전달된 모든 이메일이",
+        "has joined the channel",
+    )
+    return any(m in hay for m in markers)
+
+
 def sanitize_public_post(rec: dict[str, Any]) -> dict[str, Any]:
-    """Strip any internal Slack workspace links, user IDs, or private headers."""
+    """Strip any internal Slack workspace links, email addresses, user IDs, or private headers."""
     body = rec.get("body") or ""
-    # Remove any internal Slack links or mentions
+    # Remove any internal Slack links, slack email addresses, or mentions
     body = re.sub(r"https?://[a-z0-9-]+\.slack\.com/\S+", "", body, flags=re.I)
+    body = re.sub(r"[a-z0-9._+-]+@[a-z0-9-]+\.slack\.com", "[redacted]", body, flags=re.I)
     body = re.sub(r"<@[A-Z0-9]+>", "", body)
     body = re.sub(r"<#[A-Z0-9]+(?:\|[^>]*)?>", "", body)
     # Remove common email forwarding headers that might contain private recipient addresses
@@ -100,10 +117,12 @@ def sanitize_public_post(rec: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def fetch_slack_messages(token: str, channel_id: str, oldest: str | None, max_pages: int) -> list[dict[str, Any]]:
+def fetch_slack_messages(token: str, channel_id: str, oldest: str | None, max_pages: int | None) -> list[dict[str, Any]]:
     cursor: str | None = None
     records: list[dict[str, Any]] = []
-    for _ in range(max_pages):
+    page = 0
+    while max_pages is None or page < max_pages:
+        page += 1
         params: dict[str, str] = {"channel": channel_id, "limit": "200"}
         if oldest:
             params["oldest"] = oldest
@@ -111,17 +130,28 @@ def fetch_slack_messages(token: str, channel_id: str, oldest: str | None, max_pa
             params["cursor"] = cursor
         url = f"https://slack.com/api/conversations.history?{urllib.parse.urlencode(params)}"
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                retry = int(e.headers.get("Retry-After", "5"))
+                time.sleep(retry + 1)
+                page -= 1
+                continue
+            raise
         if not data.get("ok"):
             raise RuntimeError(f"Slack API error: {data.get('error')}")
-        for m in data.get("messages", []):
+        msgs = data.get("messages", [])
+        for m in msgs:
             rec = classifier.parse_slack_message(m)
-            if rec:
+            if rec and not is_private_or_setup_message(rec):
                 records.append(sanitize_public_post(rec))
         cursor = (data.get("response_metadata") or {}).get("next_cursor")
-        if not cursor:
+        if not cursor or not msgs:
             break
+        if page % 5 == 0:
+            time.sleep(0.6)
     return records
 
 
@@ -192,7 +222,7 @@ def compute_stats(posts: list[dict[str, Any]]) -> dict[str, Any]:
             seen.add(k)
             deduped.append(d)
 
-    sorted_weeks = sorted(weekly.keys())[-16:]
+    sorted_weeks = sorted(weekly.keys())
     return {
         "kpis": {
             "total": len(posts),
@@ -273,9 +303,10 @@ def main() -> None:
             for item in json.load(f):
                 existing_by_ts[item["ts"]] = item
 
+    full_backfill = "--full" in sys.argv
     token, channel_id = _get_slack_config()
-    oldest = max(existing_by_ts.keys(), key=float) if existing_by_ts else None
-    max_pages = 1 if oldest else 4
+    oldest = None if full_backfill else (max(existing_by_ts.keys(), key=float) if existing_by_ts else None)
+    max_pages = None if full_backfill else (1 if oldest else 4)
 
     fetched = fetch_slack_messages(token, channel_id, oldest=oldest, max_pages=max_pages)
     new_items: list[dict[str, Any]] = []
