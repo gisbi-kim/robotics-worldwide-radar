@@ -301,6 +301,19 @@ def compute_globe(posts: list[dict[str, Any]]) -> dict[str, Any]:
     return {"total_mapped": mapped, "clusters": points}
 
 
+def feed_preview(posts, stats, taxonomy):
+    """Ship the default feed with status so one request can populate the page."""
+    fields = ("ts", "created_at", "title", "country", "country_code", "city",
+              "institution", "topics", "deadline", "l1_category", "l2_subcategory")
+    return {
+        "stats": stats,
+        "taxonomy": taxonomy,
+        "country_codes": {p["country"]: p["country_code"] for p in posts
+                          if p.get("country") and p.get("country_code")},
+        "items": [{key: p.get(key) for key in fields} for p in posts[:100]],
+    }
+
+
 def write_json(path: str, data: Any) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
@@ -375,6 +388,7 @@ def main() -> None:
         os.path.join(DOCS_DATA_DIR, "status.json"),
         {
             "mode": "static",
+            "preview": feed_preview(posts, stats, classifier.TAXONOMY),
             "last_sync_at": now_iso,
             "last_new_count": new_count,
             "total_posts": len(posts),

@@ -343,7 +343,7 @@ const COUNTRY_NAME_TO_CC = {
 
 function flagForCountry(countryName) {
   if (!countryName) return "";
-  const cc = COUNTRY_NAME_TO_CC[countryName];
+  const cc = COUNTRY_NAME_TO_CC[countryName] || state.preview?.country_codes[countryName];
   if (cc) return countryFlag(cc);
   const found = (state.allPosts || []).find((p) => p.country === countryName && p.country_code);
   return countryFlag(found?.country_code || "");
@@ -415,7 +415,7 @@ function applyLanguage(lang, persist = true) {
     loadFeed();
     if (state.view === "eda") renderEDA();
     if (state.view === "history") renderHistory();
-    if (state.view === "globe") {
+    if (state.view === "globe" && state.globeData) {
       renderGlobeControls();
       renderGlobeHotspots();
     }
@@ -593,7 +593,54 @@ function switchView(view, updateUrl = true) {
 // ---------------------------------------------------------------------------
 // Loaders (auto-supports both GitHub Pages static JSON and local /api server)
 // ---------------------------------------------------------------------------
+// Share in-flight requests across rapid clicks. Failed loads can be retried.
+const resources = new Map();
+function once(key, load) {
+  if (!resources.has(key)) {
+    resources.set(key, load().catch(error => {
+      resources.delete(key);
+      console.error(error);
+      showToast(state.lang === "ko" ? "불러오지 못했습니다. 다시 시도해 주세요." : "Loading failed. Please retry.");
+      return false;
+    }));
+  }
+  return resources.get(key);
+}
+
+function loadLibrary(name, src) {
+  return once(name, () => new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = () => window[name] ? resolve(true) : reject(new Error(name));
+    script.onerror = () => reject(new Error(src));
+    document.head.append(script);
+  }));
+}
+
+function ensurePosts() {
+  return once("posts", async () => {
+    const message = state.lang === "ko" ? "전체 공고를 불러오는 중…" : "Loading all announcements…";
+    const timer = setTimeout(() => showToast(message), 250);
+    const posts = await api("./data/posts.json").finally(() => {
+      clearTimeout(timer);
+      if ($("#toast").textContent === message) $("#toast").hidden = true;
+    });
+    state.allPosts = posts;
+    state.allPostsByTs = new Map(posts.map(p => [p.ts, p]));
+    state.preview = null;
+    return true;
+  });
+}
+
+function canUsePreview() {
+  const f = state.filters;
+  return state.preview && state.page === 1 && state.pageSize <= 100 &&
+    f.sort === "newest" && !f.q && !f.l1 && !f.l2 && !f.topic &&
+    !f.country && !f.deadline && !f.days;
+}
+
 async function detectMode() {
+  if (location.hostname.endsWith(".github.io")) return "static";
   try {
     const res = await fetch("/api/status", { cache: "no-store" });
     if (res.ok) {
@@ -684,20 +731,19 @@ async function loadBootstrap() {
   $("#btnBackfill").hidden = isStatic;
 
   if (isStatic) {
-    const [taxonomy, stats, status, posts, globe, syncLog] = await Promise.all([
-      api("./data/taxonomy.json"),
-      api("./data/stats.json"),
-      api("./data/status.json"),
-      api("./data/posts.json"),
-      api("./data/globe.json"),
-      api("./data/sync_log.json").catch(() => []),
-    ]);
-    state.taxonomy = taxonomy;
-    state.stats = stats;
-    state.allPosts = posts;
-    state.allPostsByTs = new Map(posts.map((p) => [p.ts, p]));
-    state.rawGlobeData = globe;
-    state.syncLog = Array.isArray(syncLog) ? syncLog : [];
+    const status = await api("./data/status.json");
+    state.preview = status.preview;
+    // Older exports still work, including local static mirrors.
+    if (!state.preview) {
+      const [taxonomy, stats] = await Promise.all([
+        api("./data/taxonomy.json"), api("./data/stats.json"),
+      ]);
+      Object.assign(state, { taxonomy, stats });
+    } else {
+      state.taxonomy = state.preview.taxonomy;
+      state.stats = state.preview.stats;
+    }
+    const stats = state.stats;
     renderKPIs(stats.kpis);
     renderSyncStatus(status);
     renderFilterRail(stats);
@@ -856,7 +902,12 @@ async function loadFeed(updateUrl = true) {
   if (updateUrl) syncUrlState(false);
   let data;
   if (state.mode === "static") {
-    data = filterStaticPosts();
+    if (canUsePreview()) {
+      data = { total: state.stats.kpis.total, items: state.preview.items.slice(0, state.pageSize) };
+    } else {
+      if (!await ensurePosts()) return;
+      data = filterStaticPosts();
+    }
   } else {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(state.filters)) {
@@ -1160,6 +1211,8 @@ async function openDetailDrawer(ts, updateUrl = true) {
   state.selectedTs = ts;
   if (updateUrl) syncUrlState(true);
   $$("#feedBody tr").forEach((tr) => tr.classList.toggle("selected-row", tr.dataset.ts === ts));
+  if (state.mode === "static" && !await ensurePosts()) return;
+  if (state.selectedTs !== ts) return;
   const post = state.mode === "static"
     ? state.allPostsByTs.get(ts)
     : await api(`/api/posts/${encodeURIComponent(ts)}`);
@@ -1238,6 +1291,13 @@ function closeDetailDrawer(updateUrl = true) {
 // 3D Globe View
 // ---------------------------------------------------------------------------
 async function initOrUpdateGlobe() {
+  if (!state.stats) return;
+  const [library, data] = await Promise.all([
+    loadLibrary("Globe", "https://unpkg.com/globe.gl@2.35.1/dist/globe.gl.min.js"),
+    state.mode === "static" ? once("globe", () => api("./data/globe.json")) : true,
+  ]);
+  if (!library || !data || state.view !== "globe") return;
+  if (state.mode === "static") state.rawGlobeData = data;
   if (state.mode === "static") {
     state.globeData = filterStaticGlobe(state.globeL1, state.globeUpcoming);
   } else {
@@ -1456,8 +1516,10 @@ function renderGlobeClusterPosts(cluster, wholeCountry = false, updateUrl = fals
 // ---------------------------------------------------------------------------
 // EDA & Statistics View
 // ---------------------------------------------------------------------------
-function renderEDA() {
+async function renderEDA() {
   if (!state.stats) return;
+  if (!await loadLibrary("Chart", "https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js")) return;
+  if (state.view !== "eda") return;
   const stats = state.stats;
   const l1Order = Object.keys(state.taxonomy);
 
@@ -1639,7 +1701,15 @@ function renderEDA() {
 // ---------------------------------------------------------------------------
 // Sync History View
 // ---------------------------------------------------------------------------
-function renderHistory() {
+async function renderHistory() {
+  if (!state.stats) return;
+  if (state.mode === "static") {
+    const [loaded, runs] = await Promise.all([
+      ensurePosts(), once("history", () => api("./data/sync_log.json")),
+    ]);
+    if (!loaded || state.view !== "history") return;
+    state.syncLog = Array.isArray(runs) ? runs : [];
+  }
   const runsBox = $("#syncRunsList");
   const runs = state.syncLog || [];
   if (!runs.length) {
