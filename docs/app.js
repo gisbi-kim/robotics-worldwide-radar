@@ -69,8 +69,8 @@ const I18N = {
     backToFeed: "← 피드로 돌아가기",
     syncRunsTitle: "자동 수집 실행 로그",
     syncRunsSub: "실행 시각, 신규 수집 건수, 카테고리별 분포 및 수집된 공고 목록",
-    dailyArrivalsTitle: "최근 일자별 신규 공고",
-    dailyArrivalsSub: "최근 14일간 날짜별로 도착한 공고 요약 (클릭하여 원문 보기)",
+    dailyArrivalsTitle: "일자별 신규 공고 (최근 1년)",
+    dailyArrivalsSub: "최근 1년간 날짜별로 도착한 공고 요약 · 하루 내 유형별 정렬 (클릭하여 원문 보기)",
     noSyncRuns: "아직 기록된 수집 로그가 없습니다.",
     newFetched: (n) => `+${n}건 신규`,
     totalAfter: (n) => `누적 ${n}건`,
@@ -144,8 +144,8 @@ const I18N = {
     backToFeed: "← Back to Feed",
     syncRunsTitle: "Automated Sync Runs",
     syncRunsSub: "Timestamp, new items fetched, category breakdown, and captured posts",
-    dailyArrivalsTitle: "Recent Daily Arrivals",
-    dailyArrivalsSub: "Announcements grouped by arrival date over the last 14 days (click to inspect)",
+    dailyArrivalsTitle: "Daily Arrivals (Last 1 Year)",
+    dailyArrivalsSub: "Announcements grouped by date over the last 1 year, sorted by category within each day (click to inspect)",
     noSyncRuns: "No sync runs recorded yet.",
     newFetched: (n) => `+${n} new`,
     totalAfter: (n) => `${n} total`,
@@ -1058,39 +1058,52 @@ function renderHistory() {
     });
   }
 
-  // Recent Daily Arrivals (grouped by local date for last 14 active days)
+  // Daily Arrivals over the last 1 year (365 days), sorted by L1 -> L2 within each day
   const dailyBox = $("#dailyArrivalsList");
+  const oneYearAgoTs = (Date.now() - 365 * 86400000) / 1000;
+  const l1Order = Object.keys(state.taxonomy);
+  const l1Rank = (k) => {
+    const idx = l1Order.indexOf(k);
+    return idx === -1 ? 99 : idx;
+  };
   const byDay = new Map();
   for (const p of state.allPosts || []) {
+    if (p.ts_float < oneYearAgoTs) continue;
     const d = new Date(p.created_at);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     if (!byDay.has(key)) byDay.set(key, []);
     byDay.get(key).push(p);
   }
-  const dayKeys = Array.from(byDay.keys()).sort((a, b) => b.localeCompare(a)).slice(0, 14);
+  const dayKeys = Array.from(byDay.keys()).sort((a, b) => b.localeCompare(a));
   if (!dayKeys.length) {
     dailyBox.innerHTML = `<div style="color:var(--text-muted);padding:12px">${esc(t("noResults"))}</div>`;
   } else {
     dailyBox.innerHTML = dayKeys.map((day, idx) => {
-      const list = byDay.get(day);
+      const list = [...byDay.get(day)].sort((a, b) => {
+        const d1 = l1Rank(a.l1_category) - l1Rank(b.l1_category);
+        if (d1 !== 0) return d1;
+        const d2 = (a.l2_subcategory || "").localeCompare(b.l2_subcategory || "");
+        if (d2 !== 0) return d2;
+        return b.ts_float - a.ts_float;
+      });
       const l1Map = {};
       for (const p of list) l1Map[p.l1_category] = (l1Map[p.l1_category] || 0) + 1;
-      const cats = Object.entries(l1Map)
-        .sort((a, b) => b[1] - a[1])
-        .map(([k, v]) => `<span style="color:${l1Color(k)};font-weight:600">${esc(l1Display(k))} ${v}</span>`)
+      const cats = l1Order
+        .filter((k) => l1Map[k])
+        .map((k) => `<span style="color:${l1Color(k)};font-weight:600">${esc(l1Display(k))} ${l1Map[k]}</span>`)
         .join(" · ");
       const rowsHtml = list.map((p) => {
         const col = l1Color(p.l1_category);
         return `
           <div class="sync-item-row" data-ts="${esc(p.ts)}">
-            <span class="l1-badge" style="background:${col}22;color:${col};border:1px solid ${col}44">${esc(l1Display(p.l1_category))}</span>
+            <span class="l1-badge" style="background:${col}22;color:${col};border:1px solid ${col}44">${esc(l1Display(p.l1_category))} · ${esc(l2Display(p.l1_category, p.l2_subcategory))}</span>
             <span class="sync-item-title">${esc(p.title)}</span>
             <span style="font-size:11px;color:var(--text-muted);white-space:nowrap">${p.country ? `${countryFlag(p.country_code)} ${esc(p.country)}` : ""}</span>
           </div>
         `;
       }).join("");
       return `
-        <details class="sync-run-card" ${idx === 0 ? "open" : ""}>
+        <details class="sync-run-card" ${idx < 2 ? "open" : ""}>
           <summary class="sync-run-summary">
             <div class="sync-run-left">
               <span class="sync-run-date">${esc(day)}</span>
