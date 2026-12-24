@@ -7,6 +7,29 @@ const I18N = {
     tabEda: "통계 · EDA",
     btnSync: "동기화",
     btnBackfill: "과거수집",
+    btnAbout: "출처·안내",
+    aboutTitle: "원본 출처 및 사이트 안내",
+    aboutHtml: `
+      <div class="about-section">
+        <h4>📬 원본 메일링 리스트: robotics-worldwide</h4>
+        <p>이 사이트의 모든 공고는 전 세계 로보틱스 연구 커뮤니티의 공식 대표 메일링 리스트인 <strong>robotics-worldwide</strong> (<code>robotics-worldwide@lists.kit.edu</code>)에 게시되는 공개 메일에서 수집됩니다.</p>
+        <p>이 메일링 리스트는 독일 <strong>Karlsruhe Institute of Technology (KIT)</strong>의 Sympa 메일링 리스트 서버에서 호스팅되며, 글로벌 로보틱스 커뮤니티 모더레이터들에 의해 운영·검수됩니다. 학회 CFP, 워크숍, 박사·포닥·교원 채용, 저널 특집호, 대회·수상, 오픈소스 소식이 올라옵니다.</p>
+        <div class="about-links">
+          <a class="drawer-link-btn" href="https://www.lists.kit.edu/sympa/info/robotics-worldwide" target="_blank" rel="noopener">↗ 공식 안내 페이지 (KIT)</a>
+          <a class="drawer-link-btn" href="https://www.lists.kit.edu/sympa/subscribe/robotics-worldwide" target="_blank" rel="noopener">✉ 메일링 리스트 구독하기</a>
+          <a class="drawer-link-btn" href="https://www.lists.kit.edu/sympa/arc/robotics-worldwide" target="_blank" rel="noopener">🗂 공식 아카이브</a>
+        </div>
+      </div>
+      <div class="about-section">
+        <h4>🛰 Robotics-Worldwide Radar 소개</h4>
+        <p>본 사이트는 <strong>APRL @ DGIST (김기섭)</strong>가 로보틱스 연구자들이 방대한 메일링 리스트 공고를 한눈에 탐색할 수 있도록 만든 독립적인 오픈소스 시각화 대시보드입니다.</p>
+        <p>매일 1회 자동 동기화되며, 원문 내용을 변경하지 않고 세부 분류(Taxonomy), 3D 지구본 위치 매핑, 통계·EDA, 가독성 정돈(원문 토글 제공)을 지원합니다.</p>
+        <div class="about-links">
+          <a class="drawer-link-btn" href="https://github.com/gisbi-kim/robotics-worldwide-radar" target="_blank" rel="noopener">↗ GitHub 저장소</a>
+          <a class="drawer-link-btn" href="https://team-aprl.github.io/" target="_blank" rel="noopener">↗ APRL @ DGIST</a>
+        </div>
+      </div>
+    `,
     kpiTotal: "전체 공고",
     kpi7d: "최근 7일",
     kpiDeadlines: "예정 마감일",
@@ -100,6 +123,29 @@ const I18N = {
     tabEda: "EDA & Stats",
     btnSync: "Sync",
     btnBackfill: "Backfill",
+    btnAbout: "About",
+    aboutTitle: "About & Original Source",
+    aboutHtml: `
+      <div class="about-section">
+        <h4>📬 Original Mailing List: robotics-worldwide</h4>
+        <p>All announcements displayed here originate from <strong>robotics-worldwide</strong> (<code>robotics-worldwide@lists.kit.edu</code>), the primary moderated global mailing list for the robotics research community.</p>
+        <p>It is hosted by the <strong>Karlsruhe Institute of Technology (KIT)</strong> via Sympa and moderated by volunteers from the international robotics community, distributing conference CFPs, workshops, PhD/Postdoc/faculty openings, journal special issues, competitions, awards, and open-source releases.</p>
+        <div class="about-links">
+          <a class="drawer-link-btn" href="https://www.lists.kit.edu/sympa/info/robotics-worldwide" target="_blank" rel="noopener">↗ Official List Info (KIT)</a>
+          <a class="drawer-link-btn" href="https://www.lists.kit.edu/sympa/subscribe/robotics-worldwide" target="_blank" rel="noopener">✉ Subscribe to Mailing List</a>
+          <a class="drawer-link-btn" href="https://www.lists.kit.edu/sympa/arc/robotics-worldwide" target="_blank" rel="noopener">🗂 Official Archive</a>
+        </div>
+      </div>
+      <div class="about-section">
+        <h4>🛰 About Robotics-Worldwide Radar</h4>
+        <p>This site is an independent open-source visual radar and EDA dashboard maintained by <strong>APRL @ DGIST (Giseop Kim)</strong> to help researchers browse, filter, and map robotics-worldwide announcements.</p>
+        <p>Announcements are synced daily and enriched with fine-grained taxonomy, geolocation on a 3D globe, deadline tracking, and readability formatting (with untouched raw text always available).</p>
+        <div class="about-links">
+          <a class="drawer-link-btn" href="https://github.com/gisbi-kim/robotics-worldwide-radar" target="_blank" rel="noopener">↗ GitHub Repository</a>
+          <a class="drawer-link-btn" href="https://team-aprl.github.io/" target="_blank" rel="noopener">↗ APRL @ DGIST</a>
+        </div>
+      </div>
+    `,
     kpiTotal: "Total Announcements",
     kpi7d: "Last 7 Days",
     kpiDeadlines: "Upcoming Deadlines",
@@ -353,6 +399,8 @@ function applyLanguage(lang, persist = true) {
   }
   const themeBtn = $("#btnTheme");
   if (themeBtn) themeBtn.textContent = state.theme === "light" ? t("themeToDark") : t("themeToLight");
+  const aboutBody = $("#aboutModalBody");
+  if (aboutBody) aboutBody.innerHTML = t("aboutHtml");
   if (state.lastStatus) renderSyncStatus(state.lastStatus);
   syncUrlState(false);
   if (state.stats) {
@@ -1776,6 +1824,14 @@ function bindEvents() {
     loadFeed();
   });
 
+  $("#btnAbout").addEventListener("click", () => {
+    $("#aboutModalBody").innerHTML = t("aboutHtml");
+    $("#aboutModal").hidden = false;
+  });
+  $("#btnCloseAbout").addEventListener("click", () => ($("#aboutModal").hidden = true));
+  $("#aboutModal").addEventListener("click", (e) => {
+    if (e.target === $("#aboutModal")) $("#aboutModal").hidden = true;
+  });
   $("#btnCloseDrawer").addEventListener("click", () => closeDetailDrawer());
   $("#drawerBackdrop").addEventListener("click", () => closeDetailDrawer());
   document.addEventListener("click", (e) => {
@@ -1830,6 +1886,10 @@ function bindEvents() {
   // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      if (!$("#aboutModal").hidden) {
+        $("#aboutModal").hidden = true;
+        return;
+      }
       closeDetailDrawer();
       return;
     }

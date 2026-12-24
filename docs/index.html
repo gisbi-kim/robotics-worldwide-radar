@@ -37,6 +37,7 @@
     </nav>
 
     <div class="topbar-actions">
+      <button class="btn btn-ghost compact" id="btnAbout" title="원본 메일링 리스트 출처 및 사이트 안내 / About & Original Source">ⓘ <span data-i18n="btnAbout">출처</span></button>
       <div class="lang-switch" role="group" aria-label="Language switcher">
         <span class="lang-globe" aria-hidden="true">🌐</span>
         <button class="lang-opt" data-lang="ko">한국어</button>
@@ -300,6 +301,17 @@
     </div>
     <div class="drawer-content" id="drawerContent"></div>
   </aside>
+
+  <!-- ABOUT / ORIGINAL SOURCE MODAL -->
+  <div class="modal-backdrop" id="aboutModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
+      <div class="modal-header">
+        <h3 id="aboutModalTitle" data-i18n="aboutTitle">About &amp; Original Source</h3>
+        <button class="btn-icon" id="btnCloseAbout" title="Close (Esc)">✕</button>
+      </div>
+      <div class="modal-body" id="aboutModalBody"></div>
+    </div>
+  </div>
 
   <!-- LIVE TOAST -->
   <div class="toast" id="toast" hidden></div>
