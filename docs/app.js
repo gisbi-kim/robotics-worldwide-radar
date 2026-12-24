@@ -213,6 +213,28 @@ function countryFlag(cc) {
   return cc.toUpperCase().replace(/./g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)));
 }
 
+const COUNTRY_NAME_TO_CC = {
+  "United States": "US", "United Kingdom": "GB", "Germany": "DE", "Canada": "CA",
+  "Italy": "IT", "France": "FR", "Australia": "AU", "Netherlands": "NL",
+  "South Korea": "KR", "Switzerland": "CH", "Spain": "ES", "Japan": "JP",
+  "Sweden": "SE", "China": "CN", "Austria": "AT", "Denmark": "DK",
+  "Belgium": "BE", "Finland": "FI", "Singapore": "SG", "Portugal": "PT",
+  "Norway": "NO", "Greece": "GR", "Croatia": "HR", "Ireland": "IE",
+  "Israel": "IL", "Hong Kong": "HK", "Taiwan": "TW", "Brazil": "BR",
+  "India": "IN", "Poland": "PL", "Czechia": "CZ", "Hungary": "HU",
+  "Estonia": "EE", "Cyprus": "CY", "Luxembourg": "LU", "New Zealand": "NZ",
+  "Saudi Arabia": "SA", "UAE": "AE", "Turkey": "TR", "Mexico": "MX",
+  "Chile": "CL", "Europe": "EU",
+};
+
+function flagForCountry(countryName) {
+  if (!countryName) return "";
+  const cc = COUNTRY_NAME_TO_CC[countryName];
+  if (cc) return countryFlag(cc);
+  const found = (state.allPosts || []).find((p) => p.country === countryName && p.country_code);
+  return countryFlag(found?.country_code || "");
+}
+
 function l1Color(l1) {
   if (state.theme === "light") {
     const lightMap = {
@@ -617,8 +639,8 @@ function renderFilterRail(stats) {
   // Country dropdown
   const sel = $("#countrySelect");
   const curCountry = state.filters.country;
-  sel.innerHTML = `<option value="">${esc(t("allCountries"))} (${stats.kpis.countries})</option>` +
-    stats.countries.map(([c, n]) => `<option value="${esc(c)}" ${c === curCountry ? "selected" : ""}>${esc(c)} (${n})</option>`).join("");
+  sel.innerHTML = `<option value="">🌐 ${esc(t("allCountries"))} (${stats.kpis.countries})</option>` +
+    stats.countries.map(([c, n]) => `<option value="${esc(c)}" ${c === curCountry ? "selected" : ""}>${flagForCountry(c)} ${esc(c)} (${n})</option>`).join("");
 
   // Topic chips
   const topicBox = $("#topicChips");
@@ -640,7 +662,7 @@ function renderActiveFilterPills() {
   if (f.l1) pills.push({ label: `Category: ${f.l1}`, clear: () => { f.l1 = ""; f.l2 = ""; } });
   if (f.l2) pills.push({ label: `Subcategory: ${f.l2}`, clear: () => { f.l2 = ""; } });
   if (f.topic) pills.push({ label: `Topic: ${f.topic}`, clear: () => { f.topic = ""; } });
-  if (f.country) pills.push({ label: `Country: ${f.country}`, clear: () => { f.country = ""; } });
+  if (f.country) pills.push({ label: `Country: ${flagForCountry(f.country)} ${f.country}`, clear: () => { f.country = ""; } });
   if (f.deadline) pills.push({ label: `Deadline: ${f.deadline}`, clear: () => { f.deadline = ""; } });
   if (f.days) pills.push({ label: `Last ${f.days}d`, clear: () => { f.days = 0; } });
   if (f.q) pills.push({ label: `Query: "${f.q}"`, clear: () => { f.q = ""; $("#searchInput").value = ""; } });
@@ -1277,7 +1299,7 @@ function renderEDA() {
   state.charts.countries = new Chart(countriesCanvas, {
     type: "bar",
     data: {
-      labels: topCountries.map(([c]) => c),
+      labels: topCountries.map(([c]) => `${flagForCountry(c)} ${c}`),
       datasets: [{ data: topCountries.map(([, n]) => n), backgroundColor: "#a78bfabb", borderRadius: 4 }],
     },
     options: {
