@@ -1,0 +1,1114 @@
+/* Robotics-Worldwide Radar Frontend */
+
+const I18N = {
+  ko: {
+    tabFeed: "피드",
+    tabGlobe: "3D 지구본",
+    tabEda: "통계 · EDA",
+    btnSync: "동기화",
+    btnBackfill: "과거수집",
+    kpiTotal: "전체 공고",
+    kpi7d: "최근 7일",
+    kpiDeadlines: "예정 마감일",
+    kpiCountries: "매핑 국가",
+    filters: "필터",
+    reset: "초기화",
+    taxonomyTitle: "세부 분류 (L1 / L2)",
+    allCategories: "전체 분류",
+    deadlineTitle: "마감일",
+    all: "전체",
+    upcoming: "예정",
+    soon21: "21일 이내",
+    timeframeTitle: "기간",
+    countryTitle: "국가",
+    allCountries: "전체 국가",
+    topicsTitle: "연구 토픽",
+    searchPlaceholder: "제목, 기관, 토픽, 도시, 본문 검색... (/ 키)",
+    sortNewest: "정렬: 최신순",
+    sortDeadline: "정렬: 마감 임박순",
+    colDate: "날짜",
+    colTax: "분류",
+    colAnn: "공고 제목 · 토픽",
+    colLoc: "위치 · 기관",
+    colDl: "마감일",
+    itemsUnit: "건",
+    noResults: "조건에 맞는 공고가 없습니다.",
+    rotateOn: "⟳ 회전: 켜짐",
+    rotateOff: "⟳ 회전: 꺼짐",
+    resetView: "⌖ 시점 초기화",
+    allHotspotsBtn: "← 전체 핫스팟",
+    hotspotsTitle: (n) => `글로벌 핫스팟 (${n}건 매핑)`,
+    hotspotsSub: "지구본 핀이나 아래 도시를 클릭해 공고를 확인하세요",
+    cityPostsSub: (n) => `이 지역의 공고 ${n}건`,
+    clickPinHint: "핀을 클릭하면 공고 목록이 열립니다",
+    edaTimelineTitle: "주간 카테고리별 공고 추이",
+    edaTimelineSub: "최근 16주간 카테고리별 공고 발생량",
+    edaTaxTitle: "세부 분류 분포 (L1 · L2)",
+    edaTaxSub: "클릭하면 해당 분류 피드로 바로 이동",
+    edaDlTitle: "마감 임박 보드",
+    edaDlSub: "다가오는 CFP · 채용 · 어워드 · 서머스쿨",
+    edaTopicsTitle: "상위 연구 토픽",
+    edaTopicsSub: "막대를 클릭하면 해당 토픽으로 필터링",
+    edaCountriesTitle: "상위 국가 분포",
+    edaCountriesSub: "공고 발생 국가별 건수 (클릭하여 필터링)",
+    edaHmTitle: "알림 도착 시간대 히트맵 (KST)",
+    edaHmSub: "요일 × 시간대별(한국시간) 메일링 리스트 알림 도착 패턴",
+    noDeadlines: "예정된 마감일이 없습니다.",
+    days: ["월", "화", "수", "목", "금", "토", "일"],
+    metaReceived: "수신 시각",
+    metaSender: "발신자",
+    metaLocation: "위치",
+    metaOrg: "기관 / 학회",
+    openInSlack: "# Slack에서 열기",
+    unspecified: "미지정",
+    syncedAt: (t) => `동기화 ${t}`,
+    themeToDark: "☾ 다크",
+    themeToLight: "☀ 라이트",
+  },
+  en: {
+    tabFeed: "Feed",
+    tabGlobe: "3D Globe",
+    tabEda: "EDA & Stats",
+    btnSync: "Sync",
+    btnBackfill: "Backfill",
+    kpiTotal: "Total Announcements",
+    kpi7d: "Last 7 Days",
+    kpiDeadlines: "Upcoming Deadlines",
+    kpiCountries: "Countries Mapped",
+    filters: "Filters",
+    reset: "Reset",
+    taxonomyTitle: "Taxonomy (L1 / L2)",
+    allCategories: "All Categories",
+    deadlineTitle: "Deadline",
+    all: "All",
+    upcoming: "Upcoming",
+    soon21: "≤ 21d",
+    timeframeTitle: "Timeframe",
+    countryTitle: "Country",
+    allCountries: "All Countries",
+    topicsTitle: "Research Topics",
+    searchPlaceholder: "Search title, institution, topic, city, body... (press /)",
+    sortNewest: "Sort: Newest",
+    sortDeadline: "Sort: Deadline Soonest",
+    colDate: "Date",
+    colTax: "Taxonomy",
+    colAnn: "Announcement & Topics",
+    colLoc: "Location / Org",
+    colDl: "Deadline",
+    itemsUnit: "items",
+    noResults: "No matching announcements found.",
+    rotateOn: "⟳ Rotate: ON",
+    rotateOff: "⟳ Rotate: OFF",
+    resetView: "⌖ Reset View",
+    allHotspotsBtn: "← All Hotspots",
+    hotspotsTitle: (n) => `Global Hotspots (${n} mapped)`,
+    hotspotsSub: "Click any city below or pin on the 3D globe",
+    cityPostsSub: (n) => `${n} announcement(s) from this location`,
+    clickPinHint: "Click pin to view announcements",
+    edaTimelineTitle: "Weekly Announcement Volume by Category",
+    edaTimelineSub: "16-week announcement volume by category",
+    edaTaxTitle: "Fine-Grained Taxonomy (L1 & L2)",
+    edaTaxSub: "Click any category or subcategory to filter Feed",
+    edaDlTitle: "Upcoming Deadlines Board",
+    edaDlSub: "Upcoming CFPs · Jobs · Awards · Summer Schools",
+    edaTopicsTitle: "Top Research Topics",
+    edaTopicsSub: "Click any bar to filter Feed by topic",
+    edaCountriesTitle: "Top Countries",
+    edaCountriesSub: "Announcements by country (click to filter)",
+    edaHmTitle: "Posting Activity Heatmap (KST)",
+    edaHmSub: "Day-of-week × hour-of-day (KST) arrival pattern",
+    noDeadlines: "No upcoming deadlines detected.",
+    days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    metaReceived: "Received",
+    metaSender: "Sender",
+    metaLocation: "Location",
+    metaOrg: "Institution / Venue",
+    openInSlack: "# Open in Slack",
+    unspecified: "Unspecified",
+    syncedAt: (t) => `Synced ${t}`,
+    themeToDark: "☾ Dark",
+    themeToLight: "☀ Light",
+  },
+};
+
+const state = {
+  view: "feed",
+  mode: "static", // auto-detected: "api" (local server.py) or "static" (GitHub Pages)
+  allPosts: [],
+  allPostsByTs: new Map(),
+  rawGlobeData: null,
+  theme: localStorage.getItem("rw_theme") || "light",
+  lang: localStorage.getItem("rw_lang") || "ko",
+  selectedTs: null,
+  lastStatus: null,
+  feedItems: [],
+  taxonomy: {},
+  stats: null,
+  globeData: null,
+  globeInstance: null,
+  globeAutoRotate: true,
+  globeL1: "",
+  charts: {},
+  filters: {
+    q: "",
+    l1: "",
+    l2: "",
+    topic: "",
+    country: "",
+    deadline: "",
+    days: 0,
+    sort: "newest",
+  },
+};
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+function esc(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function countryFlag(cc) {
+  if (!cc || cc.length !== 2 || cc === "EU") return "🌐";
+  return cc.toUpperCase().replace(/./g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)));
+}
+
+function l1Color(l1) {
+  if (state.theme === "light") {
+    const lightMap = {
+      Jobs: "#0284c7",
+      Meetings: "#7c3aed",
+      Journals: "#059669",
+      News: "#d97706",
+      Software: "#e11d48",
+    };
+    return lightMap[l1] || "#475569";
+  }
+  return state.taxonomy[l1]?.color || "#94a3b8";
+}
+
+function t(key) {
+  return (I18N[state.lang] || I18N.ko)[key] ?? key;
+}
+
+function l1Display(l1) {
+  const meta = state.taxonomy[l1];
+  if (!meta) return l1;
+  return state.lang === "ko" ? meta.ko : l1;
+}
+
+function l2Display(l1, l2) {
+  const meta = state.taxonomy[l1];
+  if (!meta) return l2;
+  return state.lang === "ko" ? (meta.subcategories?.[l2] || l2) : l2;
+}
+
+function applyLanguage(lang) {
+  state.lang = lang;
+  document.documentElement.lang = lang;
+  localStorage.setItem("rw_lang", lang);
+  $$(".lang-opt").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+  $$("[data-i18n]").forEach((el) => {
+    const val = t(el.dataset.i18n);
+    if (typeof val === "string") el.textContent = val;
+  });
+  $("#searchInput").placeholder = t("searchPlaceholder");
+  $("#btnToggleRotate").textContent = state.globeAutoRotate ? t("rotateOn") : t("rotateOff");
+  $("#btnResetGlobe").textContent = t("resetView");
+  $("#btnInspectorReset").textContent = t("allHotspotsBtn");
+  const themeBtn = $("#btnTheme");
+  if (themeBtn) themeBtn.textContent = state.theme === "light" ? t("themeToDark") : t("themeToLight");
+  if (state.lastStatus) renderSyncStatus(state.lastStatus);
+  if (state.stats) {
+    renderFilterRail(state.stats);
+    loadFeed();
+    if (state.view === "eda") renderEDA();
+    if (state.view === "globe") {
+      renderGlobeControls();
+      renderGlobeHotspots();
+    }
+    if (state.selectedTs) openDetailDrawer(state.selectedTs);
+  }
+}
+
+function applyTheme(theme) {
+  state.theme = theme;
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem("rw_theme", theme);
+  const btn = $("#btnTheme");
+  if (btn) btn.textContent = theme === "light" ? t("themeToDark") : t("themeToLight");
+  if (state.globeInstance) {
+    state.globeInstance
+      .globeImageUrl(
+        theme === "light"
+          ? "https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
+          : "https://unpkg.com/three-globe/example/img/earth-night.jpg"
+      )
+      .backgroundColor(theme === "light" ? "#dbe4f0" : "#04070f")
+      .atmosphereColor(theme === "light" ? "#0284c7" : "#38bdf8");
+    const stage = $(".globe-stage");
+    if (stage) stage.style.background = theme === "light" ? "#dbe4f0" : "#04070f";
+  }
+  if (state.stats) {
+    renderFilterRail(state.stats);
+    loadFeed();
+    if (state.view === "eda") renderEDA();
+    if (state.view === "globe") renderGlobeControls();
+  }
+}
+
+function daysUntil(isoDate) {
+  if (!isoDate) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const target = new Date(isoDate + "T00:00:00");
+  return Math.round((target - today) / 86400000);
+}
+
+function deadlineBadge(isoDate) {
+  if (!isoDate) return `<span style="color:var(--text-muted)">—</span>`;
+  const d = daysUntil(isoDate);
+  if (d < 0) return `<span class="deadline-pill dl-past">${isoDate.slice(5)}</span>`;
+  if (d <= 14) return `<span class="deadline-pill dl-urgent">D-${d} · ${isoDate.slice(5)}</span>`;
+  if (d <= 30) return `<span class="deadline-pill dl-soon">D-${d} · ${isoDate.slice(5)}</span>`;
+  return `<span class="deadline-pill dl-normal">${isoDate.slice(5)}</span>`;
+}
+
+function formatShortDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${mm}-${dd}`;
+}
+
+function showToast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => (el.hidden = true), 4500);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, opts);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+// ---------------------------------------------------------------------------
+// View switching
+// ---------------------------------------------------------------------------
+function switchView(view) {
+  state.view = view;
+  $$(".nav-tab").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${view}`));
+
+  if (view === "globe") {
+    initOrUpdateGlobe();
+  } else if (view === "eda") {
+    renderEDA();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Loaders (auto-supports both GitHub Pages static JSON and local /api server)
+// ---------------------------------------------------------------------------
+async function detectMode() {
+  try {
+    const res = await fetch("/api/status", { cache: "no-store" });
+    if (res.ok) {
+      const ct = res.headers.get("content-type") || "";
+      if (ct.includes("application/json")) return "api";
+    }
+  } catch {}
+  return "static";
+}
+
+function filterStaticPosts() {
+  const f = state.filters;
+  const q = (f.q || "").toLowerCase();
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const soonStr = new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
+  const cutoffTs = f.days > 0 ? (Date.now() - f.days * 86400000) / 1000 : 0;
+
+  let items = state.allPosts.filter((p) => {
+    if (f.l1 && p.l1_category !== f.l1) return false;
+    if (f.l2 && p.l2_subcategory !== f.l2) return false;
+    if (f.topic && !(p.topics || []).includes(f.topic)) return false;
+    if (f.country && p.country !== f.country) return false;
+    if (f.deadline === "upcoming" && (!p.deadline || p.deadline < todayStr)) return false;
+    if (f.deadline === "soon" && (!p.deadline || p.deadline < todayStr || p.deadline > soonStr)) return false;
+    if (cutoffTs && p.ts_float < cutoffTs) return false;
+    if (q) {
+      const hay = `${p.title} ${p.institution} ${p.country} ${p.city} ${p.sender} ${(p.topics || []).join(" ")} ${p.body || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (f.sort === "deadline") {
+    items = [...items].sort((a, b) => {
+      const aOk = a.deadline && a.deadline >= todayStr;
+      const bOk = b.deadline && b.deadline >= todayStr;
+      if (aOk !== bOk) return aOk ? -1 : 1;
+      if (aOk && bOk && a.deadline !== b.deadline) return a.deadline.localeCompare(b.deadline);
+      return b.ts_float - a.ts_float;
+    });
+  }
+  return { total: items.length, items: items.slice(0, 250) };
+}
+
+function filterStaticGlobe(l1Filter) {
+  if (!l1Filter) return state.rawGlobeData;
+  const clusters = [];
+  let totalMapped = 0;
+  for (const c of state.rawGlobeData.clusters) {
+    const posts = c.posts.filter((p) => p.l1_category === l1Filter);
+    if (!posts.length) continue;
+    totalMapped += posts.length;
+    clusters.push({
+      ...c,
+      total: posts.length,
+      by_l1: { [l1Filter]: posts.length },
+      dominant_l1: l1Filter,
+      posts,
+    });
+  }
+  clusters.sort((a, b) => b.total - a.total);
+  return { total_mapped: totalMapped, clusters };
+}
+
+async function loadBootstrap() {
+  state.mode = await detectMode();
+  const isStatic = state.mode === "static";
+  $("#btnSync").hidden = isStatic;
+  $("#btnBackfill").hidden = isStatic;
+
+  if (isStatic) {
+    const [taxonomy, stats, status, posts, globe] = await Promise.all([
+      api("./data/taxonomy.json"),
+      api("./data/stats.json"),
+      api("./data/status.json"),
+      api("./data/posts.json"),
+      api("./data/globe.json"),
+    ]);
+    state.taxonomy = taxonomy;
+    state.stats = stats;
+    state.allPosts = posts;
+    state.allPostsByTs = new Map(posts.map((p) => [p.ts, p]));
+    state.rawGlobeData = globe;
+    renderKPIs(stats.kpis);
+    renderSyncStatus(status);
+    renderFilterRail(stats);
+    await loadFeed();
+  } else {
+    const [taxonomy, stats, status] = await Promise.all([
+      api("/api/taxonomy"),
+      api("/api/stats"),
+      api("/api/status"),
+    ]);
+    state.taxonomy = taxonomy;
+    state.stats = stats;
+    renderKPIs(stats.kpis);
+    renderSyncStatus(status);
+    renderFilterRail(stats);
+    await loadFeed();
+    connectSSE();
+  }
+  if (state.view === "eda") renderEDA();
+  if (state.view === "globe") initOrUpdateGlobe();
+}
+
+function renderKPIs(kpis) {
+  $("#kpiTotal").textContent = kpis.total.toLocaleString();
+  $("#kpi7d").textContent = kpis.last_7d.toLocaleString();
+  $("#kpiDeadlines").textContent = kpis.upcoming_deadlines.toLocaleString();
+  $("#kpiCountries").textContent = `${kpis.countries} (${kpis.mapped})`;
+}
+
+function renderSyncStatus(status) {
+  state.lastStatus = status;
+  if (status.last_sync_at) {
+    const dt = new Date(status.last_sync_at);
+    const hh = String(dt.getHours()).padStart(2, "0");
+    const mm = String(dt.getMinutes()).padStart(2, "0");
+    const ss = String(dt.getSeconds()).padStart(2, "0");
+    $("#syncMeta").textContent = t("syncedAt")(`${hh}:${mm}:${ss}`);
+  } else {
+    $("#syncMeta").textContent = status.status;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Filter Rail & Feed
+// ---------------------------------------------------------------------------
+function renderFilterRail(stats) {
+  // Taxonomy tree
+  const tree = $("#taxonomyTree");
+  let html = `
+    <button class="tax-l1-btn ${!state.filters.l1 && !state.filters.l2 ? "active" : ""}" data-l1="" data-l2="">
+      <span class="tax-left"><span class="dot" style="background:#cbd5e1"></span><span>${esc(t("allCategories"))}</span></span>
+      <span class="count-pill">${stats.kpis.total}</span>
+    </button>
+  `;
+  for (const [l1, meta] of Object.entries(state.taxonomy)) {
+    const count = stats.l1_counts[l1] || 0;
+    const isL1Active = state.filters.l1 === l1 && !state.filters.l2;
+    html += `
+      <button class="tax-l1-btn ${isL1Active ? "active" : ""}" data-l1="${esc(l1)}" data-l2="">
+        <span class="tax-left"><span class="dot" style="background:${l1Color(l1)}"></span><span>${esc(l1Display(l1))}</span></span>
+        <span class="count-pill">${count}</span>
+      </button>
+      <div class="tax-l2-list">
+    `;
+    const subCounts = stats.l2_counts[l1] || {};
+    for (const [l2] of Object.entries(meta.subcategories)) {
+      const sc = subCounts[l2] || 0;
+      const isL2Active = state.filters.l2 === l2;
+      html += `
+        <button class="tax-l2-btn ${isL2Active ? "active" : ""}" data-l1="${esc(l1)}" data-l2="${esc(l2)}" title="${esc(l2)}">
+          <span class="tax-left"><span>${esc(l2Display(l1, l2))}</span></span>
+          <span class="count-pill">${sc}</span>
+        </button>
+      `;
+    }
+    html += `</div>`;
+  }
+  tree.innerHTML = html;
+  tree.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.filters.l1 = btn.dataset.l1;
+      state.filters.l2 = btn.dataset.l2;
+      renderFilterRail(state.stats);
+      loadFeed();
+    });
+  });
+
+  // Country dropdown
+  const sel = $("#countrySelect");
+  const curCountry = state.filters.country;
+  sel.innerHTML = `<option value="">${esc(t("allCountries"))} (${stats.kpis.countries})</option>` +
+    stats.countries.map(([c, n]) => `<option value="${esc(c)}" ${c === curCountry ? "selected" : ""}>${esc(c)} (${n})</option>`).join("");
+
+  // Topic chips
+  const topicBox = $("#topicChips");
+  topicBox.innerHTML = stats.topics.map(([t, n]) => `
+    <button class="chip ${state.filters.topic === t ? "active" : ""}" data-topic="${esc(t)}">${esc(t)} <span style="opacity:.6">${n}</span></button>
+  `).join("");
+  topicBox.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.filters.topic = state.filters.topic === btn.dataset.topic ? "" : btn.dataset.topic;
+      renderFilterRail(state.stats);
+      loadFeed();
+    });
+  });
+}
+
+function renderActiveFilterPills() {
+  const f = state.filters;
+  const pills = [];
+  if (f.l1) pills.push({ label: `Category: ${f.l1}`, clear: () => { f.l1 = ""; f.l2 = ""; } });
+  if (f.l2) pills.push({ label: `Subcategory: ${f.l2}`, clear: () => { f.l2 = ""; } });
+  if (f.topic) pills.push({ label: `Topic: ${f.topic}`, clear: () => { f.topic = ""; } });
+  if (f.country) pills.push({ label: `Country: ${f.country}`, clear: () => { f.country = ""; } });
+  if (f.deadline) pills.push({ label: `Deadline: ${f.deadline}`, clear: () => { f.deadline = ""; } });
+  if (f.days) pills.push({ label: `Last ${f.days}d`, clear: () => { f.days = 0; } });
+  if (f.q) pills.push({ label: `Query: "${f.q}"`, clear: () => { f.q = ""; $("#searchInput").value = ""; } });
+
+  const box = $("#activeFilters");
+  box.innerHTML = pills.map((p, i) => `<span class="active-pill">${esc(p.label)} <button data-idx="${i}">×</button></span>`).join("");
+  box.querySelectorAll("button").forEach((b) => {
+    b.addEventListener("click", () => {
+      pills[Number(b.dataset.idx)].clear();
+      syncFilterChipsUI();
+      renderFilterRail(state.stats);
+      loadFeed();
+    });
+  });
+}
+
+function syncFilterChipsUI() {
+  $$("#deadlineChips .chip").forEach((c) => c.classList.toggle("active", c.dataset.deadline === state.filters.deadline));
+  $$("#daysChips .chip").forEach((c) => c.classList.toggle("active", Number(c.dataset.days) === state.filters.days));
+  $("#countrySelect").value = state.filters.country;
+  $("#sortSelect").value = state.filters.sort;
+  $("#btnClearSearch").hidden = !state.filters.q;
+}
+
+async function loadFeed() {
+  renderActiveFilterPills();
+  let data;
+  if (state.mode === "static") {
+    data = filterStaticPosts();
+  } else {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(state.filters)) {
+      if (v !== "" && v !== 0 && v !== null) params.set(k, String(v));
+    }
+    params.set("limit", "250");
+    data = await api(`/api/posts?${params.toString()}`);
+  }
+  state.feedItems = data.items || [];
+  $("#resultCount").textContent = `${data.total.toLocaleString()} ${t("itemsUnit")}`;
+
+  const tbody = $("#feedBody");
+  if (!data.items.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">${esc(t("noResults"))}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = data.items.map((item) => {
+    const color = l1Color(item.l1_category);
+    const locStr = item.city && item.country
+      ? `${countryFlag(item.country_code)} ${esc(item.city)}, ${esc(item.country)}`
+      : item.country
+        ? `${countryFlag(item.country_code)} ${esc(item.country)}`
+        : `<span style="color:var(--text-muted)">—</span>`;
+    const topicsHtml = (item.topics || []).slice(0, 3).map((t) => `<span class="topic-tag">${esc(t)}</span>`).join("");
+    const selClass = state.selectedTs === item.ts ? "selected-row" : "";
+    return `
+      <tr data-ts="${esc(item.ts)}" class="${selClass}">
+        <td class="col-date">${formatShortDate(item.created_at)}</td>
+        <td>
+          <div class="tax-stack">
+            <span class="l1-badge" style="background:${color}22; color:${color}; border:1px solid ${color}44">${esc(l1Display(item.l1_category))}</span>
+            <span class="l2-sub" title="${esc(l2Display(item.l1_category, item.l2_subcategory))}">${esc(l2Display(item.l1_category, item.l2_subcategory))}</span>
+          </div>
+        </td>
+        <td>
+          <div class="post-title" title="${esc(item.title)}">${esc(item.title)}</div>
+          ${topicsHtml ? `<div class="topic-row">${topicsHtml}</div>` : ""}
+        </td>
+        <td>
+          <div class="loc-main">${locStr}</div>
+          ${item.institution ? `<div class="loc-org">${esc(item.institution)}</div>` : ""}
+        </td>
+        <td>${deadlineBadge(item.deadline)}</td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll("tr[data-ts]").forEach((tr) => {
+    tr.addEventListener("click", () => openDetailDrawer(tr.dataset.ts));
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Detail Drawer
+// ---------------------------------------------------------------------------
+function linkify(text) {
+  return esc(text).replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+}
+
+async function openDetailDrawer(ts) {
+  state.selectedTs = ts;
+  $$("#feedBody tr").forEach((tr) => tr.classList.toggle("selected-row", tr.dataset.ts === ts));
+  const post = state.mode === "static"
+    ? state.allPostsByTs.get(ts)
+    : await api(`/api/posts/${encodeURIComponent(ts)}`);
+  if (!post) return;
+  const color = l1Color(post.l1_category);
+
+  $("#drawerBadges").innerHTML = `
+    <span class="l1-badge" style="background:${color}22; color:${color}; border:1px solid ${color}44">${esc(l1Display(post.l1_category))}</span>
+    <span class="l1-badge" style="background:var(--subtle-fill); color:var(--text)">${esc(l2Display(post.l1_category, post.l2_subcategory))}</span>
+    ${post.deadline ? deadlineBadge(post.deadline) : ""}
+  `;
+
+  const locDisplay = post.city && post.country
+    ? `${countryFlag(post.country_code)} ${post.city}, ${post.country}`
+    : post.country ? `${countryFlag(post.country_code)} ${post.country}` : t("unspecified");
+
+  const linksHtml = [
+    ...(post.urls || []).map((u) => {
+      let host = u;
+      try { host = new URL(u).hostname.replace(/^www\./, ""); } catch {}
+      return `<a class="drawer-link-btn" href="${esc(u)}" target="_blank" rel="noopener">↗ ${esc(host)}</a>`;
+    }),
+    post.permalink ? `<a class="drawer-link-btn" href="${esc(post.permalink)}" target="_blank" rel="noopener">${esc(t("openInSlack"))}</a>` : "",
+  ].join("");
+
+  $("#drawerContent").innerHTML = `
+    <h2 class="drawer-title">${esc(post.title)}</h2>
+    <div class="drawer-meta-grid">
+      <div><div class="drawer-meta-label">${esc(t("metaReceived"))}</div><div>${new Date(post.created_at).toLocaleString(state.lang === "ko" ? "ko-KR" : "en-US")}</div></div>
+      <div><div class="drawer-meta-label">${esc(t("metaSender"))}</div><div>${esc(post.sender || t("unspecified"))}</div></div>
+      <div><div class="drawer-meta-label">${esc(t("metaLocation"))}</div><div>${esc(locDisplay)}</div></div>
+      <div><div class="drawer-meta-label">${esc(t("metaOrg"))}</div><div>${esc(post.institution || "—")}</div></div>
+    </div>
+    ${post.topics?.length ? `<div class="topic-row">${post.topics.map((t) => `<span class="topic-tag">${esc(t)}</span>`).join("")}</div>` : ""}
+    ${linksHtml ? `<div class="drawer-links">${linksHtml}</div>` : ""}
+    <div class="drawer-body-text">${linkify(post.body || "(No body text)")}</div>
+  `;
+
+  $("#detailDrawer").hidden = false;
+  document.body.classList.add("drawer-open");
+}
+
+function closeDetailDrawer() {
+  state.selectedTs = null;
+  $$("#feedBody tr.selected-row").forEach((tr) => tr.classList.remove("selected-row"));
+  $("#detailDrawer").hidden = true;
+  document.body.classList.remove("drawer-open");
+}
+
+// ---------------------------------------------------------------------------
+// 3D Globe View
+// ---------------------------------------------------------------------------
+async function initOrUpdateGlobe() {
+  if (state.mode === "static") {
+    state.globeData = filterStaticGlobe(state.globeL1);
+  } else {
+    const qs = state.globeL1 ? `?l1=${encodeURIComponent(state.globeL1)}` : "";
+    state.globeData = await api(`/api/globe${qs}`);
+  }
+  renderGlobeControls();
+  renderGlobeHotspots();
+
+  const container = $("#globeContainer");
+  if (!state.globeInstance && typeof Globe !== "undefined") {
+    const isLight = state.theme === "light";
+    const stage = $(".globe-stage");
+    if (stage) stage.style.background = isLight ? "#dbe4f0" : "#04070f";
+    const g = Globe()(container)
+      .globeImageUrl(
+        isLight
+          ? "https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
+          : "https://unpkg.com/three-globe/example/img/earth-night.jpg"
+      )
+      .bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png")
+      .backgroundColor(isLight ? "#dbe4f0" : "#04070f")
+      .atmosphereColor(isLight ? "#0284c7" : "#38bdf8")
+      .atmosphereAltitude(0.18)
+      .pointLat("lat")
+      .pointLng("lng")
+      .pointColor((d) => l1Color(d.dominant_l1))
+      .pointAltitude((d) => Math.min(0.42, 0.04 + Math.sqrt(d.total) * 0.065))
+      .pointRadius((d) => Math.min(0.9, 0.28 + Math.sqrt(d.total) * 0.14))
+      .pointLabel((d) => {
+        const cats = Object.entries(d.by_l1).map(([k, v]) => `<span style="color:${l1Color(k)}">${k}: ${v}</span>`).join(" · ");
+        return `<div style="background:#0b1120ee;border:1px solid rgba(255,255,255,0.2);padding:8px 10px;border-radius:8px;font-family:Inter,sans-serif;font-size:12px;">
+          <div style="font-weight:700;margin-bottom:3px">${countryFlag(d.country_code)} ${esc(d.label)} (${d.total})</div>
+          <div style="font-size:11px">${cats}</div>
+          <div style="font-size:10px;color:#94a3b8;margin-top:4px">Click pin to view announcements</div>
+        </div>`;
+      })
+      .onPointClick((d) => {
+        g.pointOfView({ lat: d.lat, lng: d.lng, altitude: 1.35 }, 750);
+        renderGlobeClusterPosts(d);
+      })
+      .ringLat("lat")
+      .ringLng("lng")
+      .ringColor((d) => () => l1Color(d.dominant_l1))
+      .ringMaxRadius((d) => 2.2 + Math.min(3, d.total * 0.3))
+      .ringPropagationSpeed(1.4)
+      .ringRepeatPeriod(1800);
+
+    g.controls().autoRotate = state.globeAutoRotate;
+    g.controls().autoRotateSpeed = 0.45;
+    g.pointOfView({ lat: 36, lng: 20, altitude: 2.15 }, 0);
+    state.globeInstance = g;
+
+    const resize = () => {
+      if (state.view === "globe") {
+        g.width(container.clientWidth);
+        g.height(container.clientHeight);
+      }
+    };
+    window.addEventListener("resize", resize);
+    setTimeout(resize, 60);
+  }
+
+  if (state.globeInstance) {
+    const clusters = state.globeData.clusters;
+    state.globeInstance.width(container.clientWidth).height(container.clientHeight);
+    state.globeInstance.pointsData(clusters);
+    // Rings on top 15 most active / recent clusters
+    state.globeInstance.ringsData(clusters.slice(0, 15));
+  }
+}
+
+function renderGlobeControls() {
+  const cats = ["", ...Object.keys(state.taxonomy)];
+  const box = $("#globeCatFilters");
+  box.innerHTML = cats.map((c) => `
+    <button class="chip ${state.globeL1 === c ? "active" : ""}" data-gl1="${esc(c)}">${c ? esc(l1Display(c)) : esc(t("all"))}</button>
+  `).join("");
+  box.querySelectorAll("button").forEach((b) => {
+    b.addEventListener("click", () => {
+      state.globeL1 = b.dataset.gl1;
+      initOrUpdateGlobe();
+    });
+  });
+
+  $("#globeLegend").innerHTML = Object.entries(state.taxonomy).map(([k]) => `
+    <span class="legend-item"><span class="dot" style="background:${l1Color(k)}"></span>${esc(l1Display(k))}</span>
+  `).join("");
+}
+
+function renderGlobeHotspots() {
+  $("#inspectorTitle").textContent = t("hotspotsTitle")(state.globeData.total_mapped);
+  $("#inspectorSub").textContent = t("hotspotsSub");
+  $("#btnInspectorReset").hidden = true;
+
+  const body = $("#inspectorBody");
+  body.innerHTML = state.globeData.clusters.map((c, idx) => {
+    const cats = Object.entries(c.by_l1).map(([k, v]) => `<span style="color:${l1Color(k)}">${esc(k)} ${v}</span>`).join(" · ");
+    return `
+      <div class="hotspot-item" data-idx="${idx}">
+        <div class="hotspot-top">
+          <span>${countryFlag(c.country_code)} ${esc(c.label)}</span>
+          <span class="count-pill">${c.total}</span>
+        </div>
+        <div class="hotspot-cats">${cats}</div>
+      </div>
+    `;
+  }).join("");
+
+  body.querySelectorAll(".hotspot-item").forEach((el) => {
+    el.addEventListener("click", () => {
+      const c = state.globeData.clusters[Number(el.dataset.idx)];
+      if (state.globeInstance) {
+        state.globeInstance.pointOfView({ lat: c.lat, lng: c.lng, altitude: 1.35 }, 750);
+      }
+      renderGlobeClusterPosts(c);
+    });
+  });
+}
+
+function renderGlobeClusterPosts(cluster) {
+  $("#inspectorTitle").textContent = `${countryFlag(cluster.country_code)} ${cluster.label}`;
+  $("#inspectorSub").textContent = t("cityPostsSub")(cluster.total);
+  $("#btnInspectorReset").hidden = false;
+
+  const body = $("#inspectorBody");
+  body.innerHTML = cluster.posts.map((p) => {
+    const color = l1Color(p.l1_category);
+    return `
+      <div class="globe-post-item" data-ts="${esc(p.ts)}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px">
+          <span class="l1-badge" style="background:${color}22;color:${color};border:1px solid ${color}44">${esc(p.l1_category)} · ${esc(p.l2_subcategory)}</span>
+          <span class="col-date">${formatShortDate(p.created_at)}</span>
+        </div>
+        <div style="font-weight:600;font-size:12.5px;color:var(--title-color);margin-bottom:4px">${esc(p.title)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--text-muted)">
+          <span>${esc(p.institution || "")}</span>
+          ${p.deadline ? deadlineBadge(p.deadline) : ""}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  body.querySelectorAll(".globe-post-item").forEach((el) => {
+    el.addEventListener("click", () => openDetailDrawer(el.dataset.ts));
+  });
+}
+
+// ---------------------------------------------------------------------------
+// EDA & Statistics View
+// ---------------------------------------------------------------------------
+function renderEDA() {
+  if (!state.stats) return;
+  const stats = state.stats;
+  const l1Order = Object.keys(state.taxonomy);
+
+  // Destroy existing charts cleanly
+  Object.values(state.charts).forEach((ch) => ch.destroy());
+  state.charts = {};
+
+  const isLight = state.theme === "light";
+  const gridColor = isLight ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.06)";
+  const tickColor = isLight ? "#475569" : "#94a3b8";
+  const labelColor = isLight ? "#0f172a" : "#e2e8f0";
+
+  // 1. Weekly Timeline Stacked Bar
+  const weeks = stats.timeline.map((w) => w.week.slice(5));
+  state.charts.timeline = new Chart($("#chartTimeline"), {
+    type: "bar",
+    data: {
+      labels: weeks,
+      datasets: l1Order.map((l1) => ({
+        label: l1Display(l1),
+        data: stats.timeline.map((w) => w.counts[l1] || 0),
+        backgroundColor: l1Color(l1) + "cc",
+        borderRadius: 3,
+      })),
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: tickColor, boxWidth: 11, font: { size: 11 } } } },
+      scales: {
+        x: { stacked: true, ticks: { color: tickColor }, grid: { display: false } },
+        y: { stacked: true, ticks: { color: tickColor }, grid: { color: gridColor } },
+      },
+    },
+  });
+
+  // 2. Taxonomy L1 & L2 Breakdown
+  const total = Math.max(1, stats.kpis.total);
+  $("#edaTaxonomyBreakdown").innerHTML = l1Order.map((l1) => {
+    const col = l1Color(l1);
+    const cnt = stats.l1_counts[l1] || 0;
+    const pct = ((cnt / total) * 100).toFixed(1);
+    const subs = Object.entries(stats.l2_counts[l1] || {}).sort((a, b) => b[1] - a[1]);
+    return `
+      <div class="eda-tax-group">
+        <div class="eda-tax-bar-row" data-jump-l1="${esc(l1)}">
+          <span><span class="dot" style="display:inline-block;background:${col};margin-right:6px"></span>${esc(l1Display(l1))}</span>
+          <span style="font-family:var(--font-mono);color:${col}">${cnt} (${pct}%)</span>
+        </div>
+        <div class="eda-bar-track"><div class="eda-bar-fill" style="width:${pct}%;background:${col}"></div></div>
+        <div class="eda-sub-chips">
+          ${subs.map(([l2, sc]) => `<button class="chip" data-jump-l1="${esc(l1)}" data-jump-l2="${esc(l2)}">${esc(l2Display(l1, l2))} <b>${sc}</b></button>`).join("")}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  $("#edaTaxonomyBreakdown").querySelectorAll("[data-jump-l1]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.filters.l1 = el.dataset.jumpL1;
+      state.filters.l2 = el.dataset.jumpL2 || "";
+      renderFilterRail(state.stats);
+      switchView("feed");
+      loadFeed();
+    });
+  });
+
+  // 3. Upcoming Deadlines Board
+  const dlBox = $("#edaDeadlinesList");
+  if (!stats.upcoming_deadlines.length) {
+    dlBox.innerHTML = `<div style="color:var(--text-muted);padding:16px">No upcoming deadlines detected.</div>`;
+  } else {
+    dlBox.innerHTML = stats.upcoming_deadlines.map((d) => `
+      <div class="dl-row" data-ts="${esc(d.ts)}">
+        <div style="min-width:0;flex:1">
+          <div class="dl-row-title">${esc(d.title)}</div>
+          <div class="dl-row-meta">${esc(d.l1_category)} · ${esc(d.l2_subcategory)}${d.country ? ` · ${esc(d.country)}` : ""}</div>
+        </div>
+        ${deadlineBadge(d.deadline)}
+      </div>
+    `).join("");
+    dlBox.querySelectorAll(".dl-row").forEach((r) => r.addEventListener("click", () => openDetailDrawer(r.dataset.ts)));
+  }
+
+  // 4. Top Topics Horizontal Bar
+  const topTopics = stats.topics.slice(0, 12);
+  state.charts.topics = new Chart($("#chartTopics"), {
+    type: "bar",
+    data: {
+      labels: topTopics.map(([t]) => t),
+      datasets: [{ data: topTopics.map(([, n]) => n), backgroundColor: "#38bdf8bb", borderRadius: 4 }],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: tickColor }, grid: { color: gridColor } },
+        y: { ticks: { color: labelColor, font: { size: 11 } }, grid: { display: false } },
+      },
+      onClick: (_, els) => {
+        if (!els.length) return;
+        state.filters.topic = topTopics[els[0].index][0];
+        renderFilterRail(state.stats);
+        switchView("feed");
+        loadFeed();
+      },
+    },
+  });
+
+  // 5. Top Countries Horizontal Bar
+  const topCountries = stats.countries.slice(0, 12);
+  state.charts.countries = new Chart($("#chartCountries"), {
+    type: "bar",
+    data: {
+      labels: topCountries.map(([c]) => c),
+      datasets: [{ data: topCountries.map(([, n]) => n), backgroundColor: "#a78bfabb", borderRadius: 4 }],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: tickColor }, grid: { color: gridColor } },
+        y: { ticks: { color: labelColor, font: { size: 11 } }, grid: { display: false } },
+      },
+      onClick: (_, els) => {
+        if (!els.length) return;
+        state.filters.country = topCountries[els[0].index][0];
+        renderFilterRail(state.stats);
+        syncFilterChipsUI();
+        switchView("feed");
+        loadFeed();
+      },
+    },
+  });
+
+  // 6. Day x Hour Heatmap (KST)
+  const days = t("days");
+  const maxVal = Math.max(1, ...stats.heatmap.flat());
+  let hm = `<div class="hm-grid"><div></div>`;
+  for (let h = 0; h < 24; h++) hm += `<div class="hm-label">${String(h).padStart(2, "0")}</div>`;
+  for (let d = 0; d < 7; d++) {
+    hm += `<div class="hm-day">${days[d]}</div>`;
+    for (let h = 0; h < 24; h++) {
+      const v = stats.heatmap[d][h];
+      const alpha = v ? (0.18 + (v / maxVal) * 0.82).toFixed(2) : 0;
+      const bg = v
+        ? (isLight ? `rgba(2, 132, 199, ${alpha})` : `rgba(56, 189, 248, ${alpha})`)
+        : (isLight ? "rgba(15, 23, 42, 0.04)" : "rgba(255,255,255,0.035)");
+      const txtColor = v && Number(alpha) > 0.55 ? "#ffffff" : "var(--text-dim)";
+      hm += `<div class="hm-cell" style="background:${bg};color:${txtColor}" title="${days[d]} ${String(h).padStart(2, "0")}:00 KST — ${v} posts">${v || ""}</div>`;
+    }
+  }
+  hm += `</div>`;
+  $("#edaHeatmap").innerHTML = hm;
+}
+
+// ---------------------------------------------------------------------------
+// Events & Live SSE Stream
+// ---------------------------------------------------------------------------
+function bindEvents() {
+  $$(".nav-tab").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
+  $("#btnTheme").addEventListener("click", () => applyTheme(state.theme === "light" ? "dark" : "light"));
+  $$(".lang-opt").forEach((b) => b.addEventListener("click", () => applyLanguage(b.dataset.lang)));
+
+  $("#kpiDeadlinesCard").addEventListener("click", () => {
+    state.filters.deadline = "upcoming";
+    state.filters.sort = "deadline";
+    syncFilterChipsUI();
+    switchView("feed");
+    loadFeed();
+  });
+  $("#kpiCountriesCard").addEventListener("click", () => switchView("globe"));
+
+  let searchTimer = null;
+  $("#searchInput").addEventListener("input", (e) => {
+    state.filters.q = e.target.value.trim();
+    $("#btnClearSearch").hidden = !state.filters.q;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(loadFeed, 180);
+  });
+  $("#btnClearSearch").addEventListener("click", () => {
+    state.filters.q = "";
+    $("#searchInput").value = "";
+    $("#btnClearSearch").hidden = true;
+    loadFeed();
+  });
+
+  $$("#deadlineChips .chip").forEach((c) => c.addEventListener("click", () => {
+    state.filters.deadline = c.dataset.deadline;
+    syncFilterChipsUI();
+    loadFeed();
+  }));
+  $$("#daysChips .chip").forEach((c) => c.addEventListener("click", () => {
+    state.filters.days = Number(c.dataset.days);
+    syncFilterChipsUI();
+    loadFeed();
+  }));
+  $("#countrySelect").addEventListener("change", (e) => {
+    state.filters.country = e.target.value;
+    loadFeed();
+  });
+  $("#sortSelect").addEventListener("change", (e) => {
+    state.filters.sort = e.target.value;
+    loadFeed();
+  });
+  $("#btnResetFilters").addEventListener("click", () => {
+    state.filters = { q: "", l1: "", l2: "", topic: "", country: "", deadline: "", days: 0, sort: "newest" };
+    $("#searchInput").value = "";
+    syncFilterChipsUI();
+    renderFilterRail(state.stats);
+    loadFeed();
+  });
+
+  $("#btnCloseDrawer").addEventListener("click", closeDetailDrawer);
+  $("#drawerBackdrop").addEventListener("click", closeDetailDrawer);
+
+  $("#btnInspectorReset").addEventListener("click", renderGlobeHotspots);
+  $("#btnToggleRotate").addEventListener("click", () => {
+    state.globeAutoRotate = !state.globeAutoRotate;
+    $("#btnToggleRotate").textContent = state.globeAutoRotate ? t("rotateOn") : t("rotateOff");
+    if (state.globeInstance) state.globeInstance.controls().autoRotate = state.globeAutoRotate;
+  });
+  $("#btnResetGlobe").addEventListener("click", () => {
+    if (state.globeInstance) state.globeInstance.pointOfView({ lat: 36, lng: 20, altitude: 2.15 }, 750);
+    renderGlobeHotspots();
+  });
+
+  $("#btnSync").addEventListener("click", async () => {
+    $("#btnSync").disabled = true;
+    try {
+      const res = await api("/api/sync", { method: "POST" });
+      renderSyncStatus(res);
+      showToast(res.last_new_count > 0 ? `Synced! +${res.last_new_count} new announcements` : "Up to date (0 new)");
+      await loadBootstrap();
+    } finally {
+      $("#btnSync").disabled = false;
+    }
+  });
+
+  $("#btnBackfill").addEventListener("click", async () => {
+    $("#btnBackfill").disabled = true;
+    showToast("Backfilling historical Slack announcements...");
+    try {
+      const res = await api("/api/sync?full=true", { method: "POST" });
+      renderSyncStatus(res);
+      showToast(`Backfill complete! Total ${res.total_posts} announcements (+${res.last_new_count} new)`);
+      await loadBootstrap();
+    } finally {
+      $("#btnBackfill").disabled = false;
+    }
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeDetailDrawer();
+      return;
+    }
+    if (document.activeElement?.tagName === "INPUT" || document.activeElement?.tagName === "SELECT") return;
+    if (e.key === "/") {
+      e.preventDefault();
+      switchView("feed");
+      $("#searchInput").focus();
+    } else if (e.key === "1") switchView("feed");
+    else if (e.key === "2") switchView("globe");
+    else if (e.key === "3") switchView("eda");
+    else if ((e.key === "ArrowDown" || e.key === "j") && state.selectedTs && state.view === "feed" && state.feedItems.length) {
+      e.preventDefault();
+      const idx = state.feedItems.findIndex((x) => x.ts === state.selectedTs);
+      if (idx >= 0 && idx < state.feedItems.length - 1) openDetailDrawer(state.feedItems[idx + 1].ts);
+    } else if ((e.key === "ArrowUp" || e.key === "k") && state.selectedTs && state.view === "feed" && state.feedItems.length) {
+      e.preventDefault();
+      const idx = state.feedItems.findIndex((x) => x.ts === state.selectedTs);
+      if (idx > 0) openDetailDrawer(state.feedItems[idx - 1].ts);
+    }
+  });
+}
+
+let _sseConnected = false;
+function connectSSE() {
+  if (_sseConnected || state.mode === "static") return;
+  _sseConnected = true;
+  const es = new EventSource("/api/stream");
+  es.addEventListener("new_posts", (e) => {
+    const data = JSON.parse(e.data);
+    showToast(`🔔 +${data.new_count} new robotics-worldwide announcement(s) arrived!`);
+    loadBootstrap();
+  });
+}
+
+applyTheme(state.theme);
+applyLanguage(state.lang);
+bindEvents();
+loadBootstrap();

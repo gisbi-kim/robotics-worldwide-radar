@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Robotics-Worldwide Radar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/globe.gl@2.35.1/dist/globe.gl.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">RW</div>
+      <div>
+        <div class="brand-title">Robotics-Worldwide Radar</div>
+        <div class="brand-sub">
+          <span class="live-dot" id="liveDot"></span>
+          <span id="liveStatusText">robotics-worldwide · Daily Auto-Sync</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-view="feed">
+        <span class="tab-icon">▤</span> <span data-i18n="tabFeed">피드</span> <kbd>1</kbd>
+      </button>
+      <button class="nav-tab" data-view="globe">
+        <span class="tab-icon">◎</span> <span data-i18n="tabGlobe">3D 지구본</span> <kbd>2</kbd>
+      </button>
+      <button class="nav-tab" data-view="eda">
+        <span class="tab-icon">▦</span> <span data-i18n="tabEda">통계 · EDA</span> <kbd>3</kbd>
+      </button>
+    </nav>
+
+    <div class="topbar-actions">
+      <div class="lang-switch" role="group" aria-label="Language switcher">
+        <span class="lang-globe" aria-hidden="true">🌐</span>
+        <button class="lang-opt active" data-lang="ko">한국어</button>
+        <button class="lang-opt" data-lang="en">English</button>
+      </div>
+      <span class="sync-meta" id="syncMeta">Syncing...</span>
+      <button class="btn btn-ghost" id="btnTheme" title="라이트/다크 모드 전환">☾ Dark</button>
+      <button class="btn btn-ghost" id="btnSync" title="Slack 최신 공고 즉시 동기화">↻ <span data-i18n="btnSync">동기화</span></button>
+      <button class="btn btn-ghost" id="btnBackfill" title="과거 공고 최대 800건까지 불러오기">⇣ <span data-i18n="btnBackfill">과거수집</span></button>
+    </div>
+  </header>
+
+  <!-- KPI Strip -->
+  <section class="kpi-strip">
+    <div class="kpi-card">
+      <div class="kpi-label" data-i18n="kpiTotal">전체 공고</div>
+      <div class="kpi-value" id="kpiTotal">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label" data-i18n="kpi7d">최근 7일</div>
+      <div class="kpi-value accent-sky" id="kpi7d">—</div>
+    </div>
+    <div class="kpi-card clickable" id="kpiDeadlinesCard" title="마감 임박 공고만 보기">
+      <div class="kpi-label" data-i18n="kpiDeadlines">예정 마감일</div>
+      <div class="kpi-value accent-amber" id="kpiDeadlines">—</div>
+    </div>
+    <div class="kpi-card clickable" id="kpiCountriesCard" title="3D 지구본에서 보기">
+      <div class="kpi-label" data-i18n="kpiCountries">매핑 국가</div>
+      <div class="kpi-value accent-emerald" id="kpiCountries">—</div>
+    </div>
+  </section>
+
+  <!-- VIEW 1: HIGH-DENSITY FEED -->
+  <main class="view active" id="view-feed">
+    <div class="feed-layout">
+      <aside class="filter-rail">
+        <div class="rail-header">
+          <span data-i18n="filters">필터</span>
+          <button class="link-btn" id="btnResetFilters" data-i18n="reset">초기화</button>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-title" data-i18n="taxonomyTitle">세부 분류 (L1 / L2)</div>
+          <div id="taxonomyTree" class="taxonomy-tree"></div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-title" data-i18n="deadlineTitle">마감일</div>
+          <div class="chip-row" id="deadlineChips">
+            <button class="chip active" data-deadline="" data-i18n="all">전체</button>
+            <button class="chip" data-deadline="upcoming" data-i18n="upcoming">예정</button>
+            <button class="chip" data-deadline="soon" data-i18n="soon21">21일 이내</button>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-title" data-i18n="timeframeTitle">기간</div>
+          <div class="chip-row" id="daysChips">
+            <button class="chip active" data-days="0" data-i18n="all">전체</button>
+            <button class="chip" data-days="7">7d</button>
+            <button class="chip" data-days="30">30d</button>
+            <button class="chip" data-days="90">90d</button>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-title" data-i18n="countryTitle">국가</div>
+          <select id="countrySelect" class="select-input">
+            <option value="">All Countries</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-title" data-i18n="topicsTitle">연구 토픽</div>
+          <div id="topicChips" class="chip-cloud"></div>
+        </div>
+      </aside>
+
+      <section class="feed-main">
+        <div class="feed-toolbar">
+          <div class="search-wrap">
+            <span class="search-icon">⌕</span>
+            <input type="text" id="searchInput" placeholder="Search title, institution, topic, city, body... (press /)" autocomplete="off" />
+            <button class="clear-search" id="btnClearSearch" hidden>×</button>
+          </div>
+          <div class="toolbar-right">
+            <span class="result-count" id="resultCount">0 items</span>
+            <select id="sortSelect" class="select-input compact">
+              <option value="newest" data-i18n="sortNewest">정렬: 최신순</option>
+              <option value="deadline" data-i18n="sortDeadline">정렬: 마감 임박순</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="active-filters" id="activeFilters"></div>
+
+        <div class="feed-table-wrap">
+          <table class="feed-table">
+            <thead>
+              <tr>
+                <th style="width:76px" data-i18n="colDate">날짜</th>
+                <th style="width:175px" data-i18n="colTax">분류</th>
+                <th data-i18n="colAnn">공고 제목 · 토픽</th>
+                <th style="width:190px" data-i18n="colLoc">위치 · 기관</th>
+                <th style="width:94px" data-i18n="colDl">마감일</th>
+              </tr>
+            </thead>
+            <tbody id="feedBody">
+              <tr><td colspan="5" class="empty-cell">Loading announcements...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- VIEW 2: 3D GLOBE -->
+  <main class="view" id="view-globe">
+    <div class="globe-layout">
+      <div class="globe-stage">
+        <div id="globeContainer"></div>
+        <div class="globe-overlay-top">
+          <div class="globe-filters" id="globeCatFilters"></div>
+          <div class="globe-controls">
+            <button class="btn btn-ghost compact" id="btnToggleRotate">⟳ Rotate: ON</button>
+            <button class="btn btn-ghost compact" id="btnResetGlobe">⌖ Reset View</button>
+          </div>
+        </div>
+        <div class="globe-legend" id="globeLegend"></div>
+      </div>
+
+      <aside class="globe-inspector">
+        <div class="inspector-header">
+          <div>
+            <div class="inspector-title" id="inspectorTitle">Global Hotspots</div>
+            <div class="inspector-sub" id="inspectorSub">Click any pin on the 3D globe to inspect announcements</div>
+          </div>
+          <button class="link-btn" id="btnInspectorReset" hidden>← All Hotspots</button>
+        </div>
+        <div class="inspector-body" id="inspectorBody"></div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- VIEW 3: EDA & STATISTICS -->
+  <main class="view" id="view-eda">
+    <div class="eda-grid">
+      <div class="card span-2">
+        <div class="card-header">
+          <div>
+            <div class="card-title" data-i18n="edaTimelineTitle">주간 카테고리별 공고 추이</div>
+            <div class="card-sub" data-i18n="edaTimelineSub">최근 16주간 카테고리별 공고 발생량</div>
+          </div>
+        </div>
+        <div class="chart-box tall"><canvas id="chartTimeline"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" data-i18n="edaTaxTitle">세부 분류 분포 (L1 · L2)</div>
+            <div class="card-sub" data-i18n="edaTaxSub">클릭하면 해당 분류 피드로 바로 이동</div>
+          </div>
+        </div>
+        <div id="edaTaxonomyBreakdown" class="eda-tax-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" data-i18n="edaDlTitle">마감 임박 보드</div>
+            <div class="card-sub" data-i18n="edaDlSub">다가오는 CFP · 채용 · 어워드 · 서머스쿨</div>
+          </div>
+        </div>
+        <div id="edaDeadlinesList" class="deadlines-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" data-i18n="edaTopicsTitle">상위 연구 토픽</div>
+            <div class="card-sub" data-i18n="edaTopicsSub">막대를 클릭하면 해당 토픽으로 필터링</div>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chartTopics"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" data-i18n="edaCountriesTitle">상위 국가 분포</div>
+            <div class="card-sub" data-i18n="edaCountriesSub">공고 발생 국가별 건수 (클릭하여 필터링)</div>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chartCountries"></canvas></div>
+      </div>
+
+      <div class="card span-2">
+        <div class="card-header">
+          <div>
+            <div class="card-title" data-i18n="edaHmTitle">알림 도착 시간대 히트맵 (KST)</div>
+            <div class="card-sub" data-i18n="edaHmSub">요일 × 시간대별(한국시간) 메일링 리스트 알림 도착 패턴</div>
+          </div>
+        </div>
+        <div id="edaHeatmap" class="heatmap-wrap"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- DETAIL SLIDE-OVER DRAWER -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="detailDrawer" hidden>
+    <div class="drawer-header">
+      <div id="drawerBadges" class="drawer-badges"></div>
+      <button class="btn-icon" id="btnCloseDrawer" title="Close (Esc)">✕</button>
+    </div>
+    <div class="drawer-content" id="drawerContent"></div>
+  </aside>
+
+  <!-- LIVE TOAST -->
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

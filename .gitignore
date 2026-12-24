@@ -1,0 +1,8 @@
+# Local secrets & private DB (NEVER commit!)
+.env
+/data/
+*.db
+*.log
+__pycache__/
+*.pyc
+.DS_Store
