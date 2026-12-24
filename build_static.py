@@ -164,6 +164,7 @@ def compute_stats(posts: list[dict[str, Any]]) -> dict[str, Any]:
     l1_counts: dict[str, int] = {}
     l2_counts: dict[str, dict[str, int]] = {}
     topic_counts: dict[str, int] = {}
+    topic_seg: dict[str, dict[str, int]] = {"academic": {}, "industry": {}, "cfp": {}}
     country_counts: dict[str, int] = {}
     city_counts: dict[str, int] = {}
     weekly: dict[str, dict[str, int]] = {}
@@ -186,6 +187,12 @@ def compute_stats(posts: list[dict[str, Any]]) -> dict[str, Any]:
 
         for t in p.get("topics") or []:
             topic_counts[t] = topic_counts.get(t, 0) + 1
+            if l1 == "Jobs" and l2 == "Industry / Engineer":
+                topic_seg["industry"][t] = topic_seg["industry"].get(t, 0) + 1
+            elif l1 == "Jobs":
+                topic_seg["academic"][t] = topic_seg["academic"].get(t, 0) + 1
+            elif l1 in ("Meetings", "Journals"):
+                topic_seg["cfp"][t] = topic_seg["cfp"].get(t, 0) + 1
 
         if p.get("country"):
             country_counts[p["country"]] = country_counts.get(p["country"], 0) + 1
@@ -234,6 +241,12 @@ def compute_stats(posts: list[dict[str, Any]]) -> dict[str, Any]:
         "l1_counts": l1_counts,
         "l2_counts": l2_counts,
         "topics": sorted(topic_counts.items(), key=lambda x: -x[1]),
+        "topics_by_segment": {
+            "all": sorted(topic_counts.items(), key=lambda x: -x[1]),
+            "academic": sorted(topic_seg["academic"].items(), key=lambda x: -x[1]),
+            "industry": sorted(topic_seg["industry"].items(), key=lambda x: -x[1]),
+            "cfp": sorted(topic_seg["cfp"].items(), key=lambda x: -x[1]),
+        },
         "countries": sorted(country_counts.items(), key=lambda x: -x[1]),
         "cities": sorted(city_counts.items(), key=lambda x: -x[1])[:25],
         "timeline": [{"week": w, "counts": weekly[w]} for w in sorted_weeks],

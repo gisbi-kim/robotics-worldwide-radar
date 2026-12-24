@@ -225,10 +225,16 @@
       </div>
 
       <div class="card">
-        <div class="card-header">
+        <div class="card-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
           <div>
             <div class="card-title" data-i18n="edaTopicsTitle">상위 연구 토픽</div>
             <div class="card-sub" data-i18n="edaTopicsSub">막대를 클릭하면 해당 토픽으로 필터링</div>
+          </div>
+          <div class="chip-row" id="edaTopicSegChips">
+            <button class="chip active" data-tseg="all" data-i18n="all">전체</button>
+            <button class="chip" data-tseg="academic" data-i18n="segAcademic">학계·학위</button>
+            <button class="chip" data-tseg="industry" data-i18n="segIndustry">산업계</button>
+            <button class="chip" data-tseg="cfp" data-i18n="segCfp">학회·저널</button>
           </div>
         </div>
         <div class="chart-box"><canvas id="chartTopics"></canvas></div>

@@ -61,6 +61,9 @@ const I18N = {
     globeUpcoming: "⏰ 마감 예정만",
     globeJobsAcademic: "학계·학위",
     globeJobsIndustry: "산업계 채용",
+    segAcademic: "학계·학위",
+    segIndustry: "산업계",
+    segCfp: "학회·저널",
     resetView: "⌖ 시점 초기화",
     allHotspotsBtn: "← 전체 핫스팟",
     hotspotsTitle: (n) => `글로벌 핫스팟 (${n}건 매핑)`,
@@ -177,6 +180,9 @@ const I18N = {
     globeUpcoming: "⏰ Open Deadlines",
     globeJobsAcademic: "Academic Jobs",
     globeJobsIndustry: "Industry Jobs",
+    segAcademic: "Academic",
+    segIndustry: "Industry",
+    segCfp: "CFP / Events",
     resetView: "⌖ Reset View",
     allHotspotsBtn: "← All Hotspots",
     hotspotsTitle: (n) => `Global Hotspots (${n} mapped)`,
@@ -289,6 +295,7 @@ const state = {
   globeL1: "",
   globeUpcoming: false,
   globeLoc: "", // "" (All Hotspots), "country:<Country>", or "<Cluster Label>"
+  edaTopicSeg: "all",
   charts: {},
   filters: {
     q: "",
@@ -1535,15 +1542,18 @@ function renderEDA() {
     dlBox.querySelectorAll(".dl-row").forEach((r) => r.addEventListener("click", () => openDetailDrawer(r.dataset.ts)));
   }
 
-  // 4. Top Topics Horizontal Bar (show all topics with dynamic height)
-  const topTopics = stats.topics;
+  // 4. Top Topics Horizontal Bar (segmented: all / academic / industry / cfp)
+  const seg = state.edaTopicSeg || "all";
+  const topTopics = (stats.topics_by_segment && stats.topics_by_segment[seg]) || stats.topics;
+  $$("#edaTopicSegChips .chip").forEach((c) => c.classList.toggle("active", c.dataset.tseg === seg));
+  const segColors = { all: "#38bdf8bb", academic: "#0284c7cc", industry: "#0d9488cc", cfp: "#8b5cf6cc" };
   const topicsCanvas = $("#chartTopics");
   topicsCanvas.parentElement.style.height = `${Math.max(320, topTopics.length * 25)}px`;
   state.charts.topics = new Chart(topicsCanvas, {
     type: "bar",
     data: {
       labels: topTopics.map(([t]) => t),
-      datasets: [{ data: topTopics.map(([, n]) => n), backgroundColor: "#38bdf8bb", borderRadius: 4 }],
+      datasets: [{ data: topTopics.map(([, n]) => n), backgroundColor: segColors[seg] || "#38bdf8bb", borderRadius: 4 }],
     },
     options: {
       indexAxis: "y",
@@ -1557,6 +1567,17 @@ function renderEDA() {
       onClick: (_, els) => {
         if (!els.length) return;
         state.filters.topic = topTopics[els[0].index][0];
+        if (seg === "industry") {
+          state.filters.l1 = "Jobs";
+          state.filters.l2 = "Industry / Engineer";
+        } else if (seg === "academic") {
+          state.filters.l1 = "Jobs";
+          state.filters.l2 = "";
+        } else if (seg === "cfp") {
+          state.filters.l1 = "Meetings";
+          state.filters.l2 = "";
+        }
+        state.page = 1;
         renderFilterRail(state.stats);
         switchView("feed");
         loadFeed();
@@ -1787,6 +1808,10 @@ function bindEvents() {
     loadFeed();
   });
 
+  $$("#edaTopicSegChips .chip").forEach((c) => c.addEventListener("click", () => {
+    state.edaTopicSeg = c.dataset.tseg;
+    renderEDA();
+  }));
   $$("#deadlineChips .chip").forEach((c) => c.addEventListener("click", () => {
     state.filters.deadline = c.dataset.deadline;
     state.page = 1;

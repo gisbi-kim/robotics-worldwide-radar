@@ -253,6 +253,7 @@ def get_stats() -> dict[str, Any]:
     l1_counts: dict[str, int] = {}
     l2_counts: dict[str, dict[str, int]] = {}
     topic_counts: dict[str, int] = {}
+    topic_seg: dict[str, dict[str, int]] = {"academic": {}, "industry": {}, "cfp": {}}
     country_counts: dict[str, int] = {}
     city_counts: dict[str, int] = {}
     # Weekly buckets (Monday start)
@@ -277,6 +278,12 @@ def get_stats() -> dict[str, Any]:
 
         for t in json.loads(r["topics_json"] or "[]"):
             topic_counts[t] = topic_counts.get(t, 0) + 1
+            if l1 == "Jobs" and l2 == "Industry / Engineer":
+                topic_seg["industry"][t] = topic_seg["industry"].get(t, 0) + 1
+            elif l1 == "Jobs":
+                topic_seg["academic"][t] = topic_seg["academic"].get(t, 0) + 1
+            elif l1 in ("Meetings", "Journals"):
+                topic_seg["cfp"][t] = topic_seg["cfp"].get(t, 0) + 1
 
         if r["country"]:
             country_counts[r["country"]] = country_counts.get(r["country"], 0) + 1
@@ -327,6 +334,12 @@ def get_stats() -> dict[str, Any]:
         "l1_counts": l1_counts,
         "l2_counts": l2_counts,
         "topics": sorted(topic_counts.items(), key=lambda x: -x[1]),
+        "topics_by_segment": {
+            "all": sorted(topic_counts.items(), key=lambda x: -x[1]),
+            "academic": sorted(topic_seg["academic"].items(), key=lambda x: -x[1]),
+            "industry": sorted(topic_seg["industry"].items(), key=lambda x: -x[1]),
+            "cfp": sorted(topic_seg["cfp"].items(), key=lambda x: -x[1]),
+        },
         "countries": sorted(country_counts.items(), key=lambda x: -x[1]),
         "cities": sorted(city_counts.items(), key=lambda x: -x[1])[:25],
         "timeline": [{"week": w, "counts": weekly[w]} for w in sorted_weeks],
