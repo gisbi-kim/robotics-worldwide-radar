@@ -1290,8 +1290,15 @@ function bindEvents() {
     loadFeed();
   });
 
-  $("#btnCloseDrawer").addEventListener("click", closeDetailDrawer);
-  $("#drawerBackdrop").addEventListener("click", closeDetailDrawer);
+  $("#btnCloseDrawer").addEventListener("click", () => closeDetailDrawer());
+  $("#drawerBackdrop").addEventListener("click", () => closeDetailDrawer());
+  document.addEventListener("click", (e) => {
+    if (!state.selectedTs || $("#detailDrawer").hidden) return;
+    if (e.target.closest("#detailDrawer")) return;
+    if (e.target.closest("tr[data-ts], .globe-post-item, .dl-row, .sync-item-row")) return;
+    if (e.target.closest("button, a, input, select, summary")) return;
+    closeDetailDrawer();
+  });
 
   $("#btnInspectorReset").addEventListener("click", renderGlobeHotspots);
   $("#btnToggleRotate").addEventListener("click", () => {
