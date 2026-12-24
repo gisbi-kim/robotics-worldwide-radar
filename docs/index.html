@@ -13,7 +13,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
+    <div class="brand" id="brandHome" role="button" tabindex="0" title="홈으로 이동 (필터 초기화) / Go Home">
       <div class="brand-logo">RW</div>
       <div>
         <div class="brand-title">Robotics-Worldwide Radar</div>
@@ -284,7 +284,10 @@
   <aside class="drawer" id="detailDrawer" hidden>
     <div class="drawer-header">
       <div id="drawerBadges" class="drawer-badges"></div>
-      <button class="btn-icon" id="btnCloseDrawer" title="Close (Esc)">✕</button>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+        <button class="btn btn-ghost compact" id="btnCopyPostLink" title="이 공고 링크 복사 / Copy link">🔗 <span data-i18n="copyLink">링크 복사</span></button>
+        <button class="btn-icon" id="btnCloseDrawer" title="Close (Esc)">✕</button>
+      </div>
     </div>
     <div class="drawer-content" id="drawerContent"></div>
   </aside>

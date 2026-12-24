@@ -75,6 +75,8 @@ const I18N = {
     newFetched: (n) => `+${n}건 신규`,
     totalAfter: (n) => `누적 ${n}건`,
     showingTopItems: (shown, total) => `신규 ${total}건 중 최신 ${shown}건 표시`,
+    copyLink: "링크 복사",
+    linkCopied: "공유 링크가 클립보드에 복사되었습니다!",
   },
   en: {
     tabFeed: "Feed",
@@ -150,6 +152,8 @@ const I18N = {
     newFetched: (n) => `+${n} new`,
     totalAfter: (n) => `${n} total`,
     showingTopItems: (shown, total) => `Showing latest ${shown} of ${total} new items`,
+    copyLink: "Copy link",
+    linkCopied: "Shareable link copied to clipboard!",
   },
 };
 
@@ -246,6 +250,7 @@ function applyLanguage(lang) {
   const themeBtn = $("#btnTheme");
   if (themeBtn) themeBtn.textContent = state.theme === "light" ? t("themeToDark") : t("themeToLight");
   if (state.lastStatus) renderSyncStatus(state.lastStatus);
+  syncUrlState(false);
   if (state.stats) {
     renderFilterRail(state.stats);
     loadFeed();
@@ -325,9 +330,78 @@ async function api(path, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// URL State Sync (shareable deep links for view, filters, post, and lang)
+// ---------------------------------------------------------------------------
+let _suppressUrlSync = false;
+
+function syncUrlState(push = false) {
+  if (_suppressUrlSync) return;
+  const params = new URLSearchParams();
+  if (state.view && state.view !== "feed") params.set("view", state.view);
+  const f = state.filters;
+  if (f.l1) params.set("l1", f.l1);
+  if (f.l2) params.set("l2", f.l2);
+  if (f.topic) params.set("topic", f.topic);
+  if (f.country) params.set("country", f.country);
+  if (f.deadline) params.set("deadline", f.deadline);
+  if (f.days) params.set("days", String(f.days));
+  if (f.sort && f.sort !== "newest") params.set("sort", f.sort);
+  if (f.q) params.set("q", f.q);
+  if (state.view === "globe" && state.globeL1) params.set("gl1", state.globeL1);
+  if (state.selectedTs) params.set("post", state.selectedTs);
+  if (state.lang && state.lang !== "ko") params.set("lang", state.lang);
+
+  const qs = params.toString();
+  const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+  const currentUrl = `${window.location.pathname}${window.location.search}`;
+  if (nextUrl === currentUrl) return;
+  if (push) {
+    window.history.pushState(null, "", nextUrl);
+  } else {
+    window.history.replaceState(null, "", nextUrl);
+  }
+}
+
+function readUrlState() {
+  const params = new URLSearchParams(window.location.search);
+  const urlLang = params.get("lang");
+  if (urlLang === "en" || urlLang === "ko") {
+    state.lang = urlLang;
+  }
+  const v = params.get("view");
+  state.view = ["feed", "globe", "eda", "history"].includes(v) ? v : "feed";
+  state.filters = {
+    q: params.get("q") || "",
+    l1: params.get("l1") || "",
+    l2: params.get("l2") || "",
+    topic: params.get("topic") || "",
+    country: params.get("country") || "",
+    deadline: params.get("deadline") || "",
+    days: Number(params.get("days") || "0") || 0,
+    sort: params.get("sort") === "deadline" ? "deadline" : "newest",
+  };
+  state.globeL1 = params.get("gl1") || "";
+  state.selectedTs = params.get("post") || null;
+  $("#searchInput").value = state.filters.q;
+}
+
+function goHome() {
+  state.filters = { q: "", l1: "", l2: "", topic: "", country: "", deadline: "", days: 0, sort: "newest" };
+  state.globeL1 = "";
+  $("#searchInput").value = "";
+  closeDetailDrawer(false);
+  switchView("feed", false);
+  syncFilterChipsUI();
+  if (state.stats) renderFilterRail(state.stats);
+  loadFeed(false);
+  syncUrlState(true);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// ---------------------------------------------------------------------------
 // View switching
 // ---------------------------------------------------------------------------
-function switchView(view) {
+function switchView(view, updateUrl = true) {
   state.view = view;
   $$(".nav-tab").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   $("#syncMeta").classList.toggle("active", view === "history");
@@ -340,6 +414,7 @@ function switchView(view) {
   } else if (view === "history") {
     renderHistory();
   }
+  if (updateUrl) syncUrlState(true);
 }
 
 // ---------------------------------------------------------------------------
@@ -451,6 +526,10 @@ async function loadBootstrap() {
   }
   if (state.view === "eda") renderEDA();
   if (state.view === "globe") initOrUpdateGlobe();
+  if (state.view === "history") renderHistory();
+  if (state.selectedTs) {
+    openDetailDrawer(state.selectedTs, false);
+  }
 }
 
 function renderKPIs(kpis) {
@@ -577,8 +656,9 @@ function syncFilterChipsUI() {
   $("#btnClearSearch").hidden = !state.filters.q;
 }
 
-async function loadFeed() {
+async function loadFeed(updateUrl = true) {
   renderActiveFilterPills();
+  if (updateUrl) syncUrlState(false);
   let data;
   if (state.mode === "static") {
     data = filterStaticPosts();
@@ -642,8 +722,9 @@ function linkify(text) {
   return esc(text).replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 }
 
-async function openDetailDrawer(ts) {
+async function openDetailDrawer(ts, updateUrl = true) {
   state.selectedTs = ts;
+  if (updateUrl) syncUrlState(true);
   $$("#feedBody tr").forEach((tr) => tr.classList.toggle("selected-row", tr.dataset.ts === ts));
   const post = state.mode === "static"
     ? state.allPostsByTs.get(ts)
@@ -687,11 +768,12 @@ async function openDetailDrawer(ts) {
   document.body.classList.add("drawer-open");
 }
 
-function closeDetailDrawer() {
+function closeDetailDrawer(updateUrl = true) {
   state.selectedTs = null;
   $$("#feedBody tr.selected-row").forEach((tr) => tr.classList.remove("selected-row"));
   $("#detailDrawer").hidden = true;
   document.body.classList.remove("drawer-open");
+  if (updateUrl) syncUrlState(true);
 }
 
 // ---------------------------------------------------------------------------
@@ -779,6 +861,7 @@ function renderGlobeControls() {
   box.querySelectorAll("button").forEach((b) => {
     b.addEventListener("click", () => {
       state.globeL1 = b.dataset.gl1;
+      syncUrlState(false);
       initOrUpdateGlobe();
     });
   });
@@ -1125,6 +1208,33 @@ function renderHistory() {
 // Events & Live SSE Stream
 // ---------------------------------------------------------------------------
 function bindEvents() {
+  $("#brandHome").addEventListener("click", goHome);
+  $("#brandHome").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      goHome();
+    }
+  });
+  $("#btnCopyPostLink").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast(t("linkCopied"));
+    } catch {
+      showToast(window.location.href);
+    }
+  });
+  window.addEventListener("popstate", () => {
+    _suppressUrlSync = true;
+    readUrlState();
+    applyLanguage(state.lang);
+    syncFilterChipsUI();
+    switchView(state.view, false);
+    if (state.stats) renderFilterRail(state.stats);
+    loadFeed(false);
+    if (state.selectedTs) openDetailDrawer(state.selectedTs, false);
+    else closeDetailDrawer(false);
+    _suppressUrlSync = false;
+  });
   $$(".nav-tab").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
   $("#syncMeta").addEventListener("click", () => switchView(state.view === "history" ? "feed" : "history"));
   $("#btnBackToFeed").addEventListener("click", () => switchView("feed"));
@@ -1257,7 +1367,12 @@ function connectSSE() {
   });
 }
 
+_suppressUrlSync = true;
+readUrlState();
 applyTheme(state.theme);
 applyLanguage(state.lang);
+syncFilterChipsUI();
+switchView(state.view, false);
+_suppressUrlSync = false;
 bindEvents();
 loadBootstrap();
