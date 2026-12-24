@@ -84,6 +84,10 @@ const I18N = {
     polishedNoteTip: "메일의 줄바꿈·불릿·링크 표시만 읽기 쉽게 정돈했으며 원문 내용은 변경하지 않았습니다.",
     rawNote: "원본 플레인 텍스트",
     legalDisclaimer: "법적 고지 / 기밀 안내 접어두기",
+    perPage: (n) => `${n}건씩`,
+    pageRange: (a, b, total) => `${a.toLocaleString()}–${b.toLocaleString()} / 총 ${total.toLocaleString()}건`,
+    prevPage: "‹ 이전",
+    nextPage: "다음 ›",
   },
   en: {
     tabFeed: "Feed",
@@ -168,6 +172,10 @@ const I18N = {
     polishedNoteTip: "Line wraps, bullets, and links are normalized for readability without changing the original wording.",
     rawNote: "Original plain text",
     legalDisclaimer: "Legal / Confidentiality Disclaimer",
+    perPage: (n) => `${n} / page`,
+    pageRange: (a, b, total) => `${a.toLocaleString()}–${b.toLocaleString()} of ${total.toLocaleString()}`,
+    prevPage: "‹ Prev",
+    nextPage: "Next ›",
   },
 };
 
@@ -201,6 +209,8 @@ const state = {
     days: 0,
     sort: "newest",
   },
+  page: 1,
+  pageSize: Number(localStorage.getItem("rw_page_size") || "100") || 100,
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -284,6 +294,13 @@ function applyLanguage(lang) {
   $("#btnToggleRotate").textContent = state.globeAutoRotate ? t("rotateOn") : t("rotateOff");
   $("#btnResetGlobe").textContent = t("resetView");
   $("#btnInspectorReset").textContent = t("allHotspotsBtn");
+  const psSel = $("#pageSizeSelect");
+  if (psSel) {
+    Array.from(psSel.options).forEach((opt) => {
+      opt.textContent = t("perPage")(Number(opt.value));
+    });
+    psSel.value = String(state.pageSize);
+  }
   const themeBtn = $("#btnTheme");
   if (themeBtn) themeBtn.textContent = state.theme === "light" ? t("themeToDark") : t("themeToLight");
   if (state.lastStatus) renderSyncStatus(state.lastStatus);
@@ -385,6 +402,8 @@ function syncUrlState(push = false) {
   if (f.days) params.set("days", String(f.days));
   if (f.sort && f.sort !== "newest") params.set("sort", f.sort);
   if (f.q) params.set("q", f.q);
+  if (state.page > 1) params.set("page", String(state.page));
+  if (state.pageSize !== 100) params.set("size", String(state.pageSize));
   if (state.view === "globe" && state.globeL1) params.set("gl1", state.globeL1);
   if (state.selectedTs) params.set("post", state.selectedTs);
   if (state.lang && state.lang !== "ko") params.set("lang", state.lang);
@@ -420,11 +439,16 @@ function readUrlState() {
   };
   state.globeL1 = params.get("gl1") || "";
   state.selectedTs = params.get("post") || null;
+  state.page = Math.max(1, Number(params.get("page") || "1") || 1);
+  const urlSize = Number(params.get("size") || "0");
+  if ([50, 100, 200, 500].includes(urlSize)) state.pageSize = urlSize;
   $("#searchInput").value = state.filters.q;
+  if ($("#pageSizeSelect")) $("#pageSizeSelect").value = String(state.pageSize);
 }
 
 function goHome() {
   state.filters = { q: "", l1: "", l2: "", topic: "", country: "", deadline: "", days: 0, sort: "newest" };
+  state.page = 1;
   state.globeL1 = "";
   $("#searchInput").value = "";
   closeDetailDrawer(false);
@@ -500,7 +524,11 @@ function filterStaticPosts() {
       return b.ts_float - a.ts_float;
     });
   }
-  return { total: items.length, items: items.slice(0, 250) };
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+  if (state.page > totalPages) state.page = totalPages;
+  const start = (state.page - 1) * state.pageSize;
+  return { total, items: items.slice(start, start + state.pageSize) };
 }
 
 function filterStaticGlobe(l1Filter) {
@@ -638,6 +666,7 @@ function renderFilterRail(stats) {
     btn.addEventListener("click", () => {
       state.filters.l1 = btn.dataset.l1;
       state.filters.l2 = btn.dataset.l2;
+      state.page = 1;
       renderFilterRail(state.stats);
       loadFeed();
     });
@@ -657,6 +686,7 @@ function renderFilterRail(stats) {
   topicBox.querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.filters.topic = state.filters.topic === btn.dataset.topic ? "" : btn.dataset.topic;
+      state.page = 1;
       renderFilterRail(state.stats);
       loadFeed();
     });
@@ -679,6 +709,7 @@ function renderActiveFilterPills() {
   box.querySelectorAll("button").forEach((b) => {
     b.addEventListener("click", () => {
       pills[Number(b.dataset.idx)].clear();
+      state.page = 1;
       syncFilterChipsUI();
       renderFilterRail(state.stats);
       loadFeed();
@@ -705,11 +736,13 @@ async function loadFeed(updateUrl = true) {
     for (const [k, v] of Object.entries(state.filters)) {
       if (v !== "" && v !== 0 && v !== null) params.set(k, String(v));
     }
-    params.set("limit", "250");
+    params.set("limit", String(state.pageSize));
+    params.set("offset", String((state.page - 1) * state.pageSize));
     data = await api(`/api/posts?${params.toString()}`);
   }
   state.feedItems = data.items || [];
   $("#resultCount").textContent = `${data.total.toLocaleString()} ${t("itemsUnit")}`;
+  renderPagination(data.total);
 
   const tbody = $("#feedBody");
   if (!data.items.length) {
@@ -750,6 +783,48 @@ async function loadFeed(updateUrl = true) {
 
   tbody.querySelectorAll("tr[data-ts]").forEach((tr) => {
     tr.addEventListener("click", () => openDetailDrawer(tr.dataset.ts));
+  });
+}
+
+function renderPagination(total) {
+  const bar = $("#paginationBar");
+  if (!bar) return;
+  if (!total) {
+    bar.innerHTML = "";
+    return;
+  }
+  const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+  const cur = Math.min(state.page, totalPages);
+  const start = (cur - 1) * state.pageSize + 1;
+  const end = Math.min(total, cur * state.pageSize);
+
+  const pages = [];
+  const addPage = (p) => { if (!pages.includes(p)) pages.push(p); };
+  addPage(1);
+  for (let p = Math.max(2, cur - 2); p <= Math.min(totalPages - 1, cur + 2); p++) addPage(p);
+  if (totalPages > 1) addPage(totalPages);
+
+  let btns = `<button class="page-btn" data-p="${cur - 1}" ${cur <= 1 ? "disabled" : ""}>${esc(t("prevPage"))}</button>`;
+  let prev = 0;
+  for (const p of pages) {
+    if (prev && p - prev > 1) btns += `<span class="page-ellipsis">…</span>`;
+    btns += `<button class="page-btn ${p === cur ? "active" : ""}" data-p="${p}">${p}</button>`;
+    prev = p;
+  }
+  btns += `<button class="page-btn" data-p="${cur + 1}" ${cur >= totalPages ? "disabled" : ""}>${esc(t("nextPage"))}</button>`;
+
+  bar.innerHTML = `
+    <span class="pagination-info">${esc(t("pageRange")(start, end, total))}</span>
+    <div class="pagination-controls">${btns}</div>
+  `;
+  bar.querySelectorAll(".page-btn[data-p]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const nextP = Number(b.dataset.p);
+      if (nextP < 1 || nextP > totalPages || nextP === state.page) return;
+      state.page = nextP;
+      loadFeed();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
   });
 }
 
@@ -1514,12 +1589,14 @@ function bindEvents() {
   let searchTimer = null;
   $("#searchInput").addEventListener("input", (e) => {
     state.filters.q = e.target.value.trim();
+    state.page = 1;
     $("#btnClearSearch").hidden = !state.filters.q;
     clearTimeout(searchTimer);
     searchTimer = setTimeout(loadFeed, 180);
   });
   $("#btnClearSearch").addEventListener("click", () => {
     state.filters.q = "";
+    state.page = 1;
     $("#searchInput").value = "";
     $("#btnClearSearch").hidden = true;
     loadFeed();
@@ -1527,24 +1604,35 @@ function bindEvents() {
 
   $$("#deadlineChips .chip").forEach((c) => c.addEventListener("click", () => {
     state.filters.deadline = c.dataset.deadline;
+    state.page = 1;
     syncFilterChipsUI();
     loadFeed();
   }));
   $$("#daysChips .chip").forEach((c) => c.addEventListener("click", () => {
     state.filters.days = Number(c.dataset.days);
+    state.page = 1;
     syncFilterChipsUI();
     loadFeed();
   }));
   $("#countrySelect").addEventListener("change", (e) => {
     state.filters.country = e.target.value;
+    state.page = 1;
     loadFeed();
   });
   $("#sortSelect").addEventListener("change", (e) => {
     state.filters.sort = e.target.value;
+    state.page = 1;
+    loadFeed();
+  });
+  $("#pageSizeSelect").addEventListener("change", (e) => {
+    state.pageSize = Number(e.target.value) || 100;
+    localStorage.setItem("rw_page_size", String(state.pageSize));
+    state.page = 1;
     loadFeed();
   });
   $("#btnResetFilters").addEventListener("click", () => {
     state.filters = { q: "", l1: "", l2: "", topic: "", country: "", deadline: "", days: 0, sort: "newest" };
+    state.page = 1;
     $("#searchInput").value = "";
     syncFilterChipsUI();
     renderFilterRail(state.stats);

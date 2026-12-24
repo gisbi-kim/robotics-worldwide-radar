@@ -124,6 +124,12 @@
           </div>
           <div class="toolbar-right">
             <span class="result-count" id="resultCount">0 items</span>
+            <select id="pageSizeSelect" class="select-input compact" title="페이지당 표시 건수 / Items per page">
+              <option value="50">50 / page</option>
+              <option value="100" selected>100 / page</option>
+              <option value="200">200 / page</option>
+              <option value="500">500 / page</option>
+            </select>
             <select id="sortSelect" class="select-input compact">
               <option value="newest" data-i18n="sortNewest">정렬: 최신순</option>
               <option value="deadline" data-i18n="sortDeadline">정렬: 마감 임박순</option>
@@ -149,6 +155,8 @@
             </tbody>
           </table>
         </div>
+
+        <div class="pagination-bar" id="paginationBar"></div>
       </section>
     </div>
   </main>
