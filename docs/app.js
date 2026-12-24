@@ -64,6 +64,17 @@ const I18N = {
     syncedAt: (t) => `최종 동기화 ${t}`,
     themeToDark: "☾ 다크",
     themeToLight: "☀ 라이트",
+    historyTitle: "수집 이력",
+    historySub: "매일 자동 수집된 실행 기록과 신규 공고 내역을 확인할 수 있습니다.",
+    backToFeed: "← 피드로 돌아가기",
+    syncRunsTitle: "자동 수집 실행 로그",
+    syncRunsSub: "실행 시각, 신규 수집 건수, 카테고리별 분포 및 수집된 공고 목록",
+    dailyArrivalsTitle: "최근 일자별 신규 공고",
+    dailyArrivalsSub: "최근 14일간 날짜별로 도착한 공고 요약 (클릭하여 원문 보기)",
+    noSyncRuns: "아직 기록된 수집 로그가 없습니다.",
+    newFetched: (n) => `+${n}건 신규`,
+    totalAfter: (n) => `누적 ${n}건`,
+    showingTopItems: (shown, total) => `신규 ${total}건 중 최신 ${shown}건 표시`,
   },
   en: {
     tabFeed: "Feed",
@@ -128,6 +139,17 @@ const I18N = {
     syncedAt: (t) => `Last synced ${t}`,
     themeToDark: "☾ Dark",
     themeToLight: "☀ Light",
+    historyTitle: "Sync History",
+    historySub: "Daily automated collection runs and newly captured announcements.",
+    backToFeed: "← Back to Feed",
+    syncRunsTitle: "Automated Sync Runs",
+    syncRunsSub: "Timestamp, new items fetched, category breakdown, and captured posts",
+    dailyArrivalsTitle: "Recent Daily Arrivals",
+    dailyArrivalsSub: "Announcements grouped by arrival date over the last 14 days (click to inspect)",
+    noSyncRuns: "No sync runs recorded yet.",
+    newFetched: (n) => `+${n} new`,
+    totalAfter: (n) => `${n} total`,
+    showingTopItems: (shown, total) => `Showing latest ${shown} of ${total} new items`,
   },
 };
 
@@ -137,6 +159,7 @@ const state = {
   allPosts: [],
   allPostsByTs: new Map(),
   rawGlobeData: null,
+  syncLog: [],
   theme: localStorage.getItem("rw_theme") || "light",
   lang: localStorage.getItem("rw_lang") || "ko",
   selectedTs: null,
@@ -227,6 +250,7 @@ function applyLanguage(lang) {
     renderFilterRail(state.stats);
     loadFeed();
     if (state.view === "eda") renderEDA();
+    if (state.view === "history") renderHistory();
     if (state.view === "globe") {
       renderGlobeControls();
       renderGlobeHotspots();
@@ -306,12 +330,15 @@ async function api(path, opts = {}) {
 function switchView(view) {
   state.view = view;
   $$(".nav-tab").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  $("#syncMeta").classList.toggle("active", view === "history");
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${view}`));
 
   if (view === "globe") {
     initOrUpdateGlobe();
   } else if (view === "eda") {
     renderEDA();
+  } else if (view === "history") {
+    renderHistory();
   }
 }
 
@@ -390,18 +417,20 @@ async function loadBootstrap() {
   $("#btnBackfill").hidden = isStatic;
 
   if (isStatic) {
-    const [taxonomy, stats, status, posts, globe] = await Promise.all([
+    const [taxonomy, stats, status, posts, globe, syncLog] = await Promise.all([
       api("./data/taxonomy.json"),
       api("./data/stats.json"),
       api("./data/status.json"),
       api("./data/posts.json"),
       api("./data/globe.json"),
+      api("./data/sync_log.json").catch(() => []),
     ]);
     state.taxonomy = taxonomy;
     state.stats = stats;
     state.allPosts = posts;
     state.allPostsByTs = new Map(posts.map((p) => [p.ts, p]));
     state.rawGlobeData = globe;
+    state.syncLog = Array.isArray(syncLog) ? syncLog : [];
     renderKPIs(stats.kpis);
     renderSyncStatus(status);
     renderFilterRail(stats);
@@ -431,19 +460,22 @@ function renderKPIs(kpis) {
   $("#kpiCountries").textContent = `${kpis.countries} (${kpis.mapped})`;
 }
 
+function formatFullDateTime(iso) {
+  const dt = new Date(iso);
+  const yyyy = dt.getFullYear();
+  const mo = String(dt.getMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getDate()).padStart(2, "0");
+  const hh = String(dt.getHours()).padStart(2, "0");
+  const mm = String(dt.getMinutes()).padStart(2, "0");
+  return state.lang === "ko"
+    ? `${yyyy}년 ${mo}월 ${dd}일 ${hh}:${mm}`
+    : `${yyyy}-${mo}-${dd} ${hh}:${mm}`;
+}
+
 function renderSyncStatus(status) {
   state.lastStatus = status;
   if (status.last_sync_at) {
-    const dt = new Date(status.last_sync_at);
-    const yyyy = dt.getFullYear();
-    const mo = String(dt.getMonth() + 1).padStart(2, "0");
-    const dd = String(dt.getDate()).padStart(2, "0");
-    const hh = String(dt.getHours()).padStart(2, "0");
-    const mm = String(dt.getMinutes()).padStart(2, "0");
-    const formatted = state.lang === "ko"
-      ? `${yyyy}년 ${mo}월 ${dd}일 ${hh}:${mm}`
-      : `${yyyy}-${mo}-${dd} ${hh}:${mm}`;
-    $("#syncMeta").textContent = t("syncedAt")(formatted);
+    $("#syncMeta").textContent = t("syncedAt")(formatFullDateTime(status.last_sync_at));
   } else {
     $("#syncMeta").textContent = status.status;
   }
@@ -980,10 +1012,109 @@ function renderEDA() {
 }
 
 // ---------------------------------------------------------------------------
+// Sync History View
+// ---------------------------------------------------------------------------
+function renderHistory() {
+  const runsBox = $("#syncRunsList");
+  const runs = state.syncLog || [];
+  if (!runs.length) {
+    runsBox.innerHTML = `<div style="color:var(--text-muted);padding:12px">${esc(t("noSyncRuns"))}</div>`;
+  } else {
+    runsBox.innerHTML = runs.map((run, idx) => {
+      const cats = Object.entries(run.by_l1 || {})
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `<span style="color:${l1Color(k)};font-weight:600">${esc(l1Display(k))} ${v}</span>`)
+        .join(" · ");
+      const items = run.items || [];
+      const itemsHtml = items.map((it) => {
+        const col = l1Color(it.l1_category);
+        return `
+          <div class="sync-item-row" data-ts="${esc(it.ts)}">
+            <span class="l1-badge" style="background:${col}22;color:${col};border:1px solid ${col}44">${esc(l1Display(it.l1_category))}</span>
+            <span class="sync-item-title">${esc(it.title)}</span>
+            <span style="font-size:11px;color:var(--text-muted);white-space:nowrap">${it.country ? `${countryFlag(it.country_code)} ${esc(it.country)}` : ""}</span>
+          </div>
+        `;
+      }).join("");
+      const moreNote = run.new_count > items.length
+        ? `<div style="font-size:11px;color:var(--text-muted);padding:4px 8px">${esc(t("showingTopItems")(items.length, run.new_count))}</div>`
+        : "";
+      return `
+        <details class="sync-run-card" ${idx === 0 ? "open" : ""}>
+          <summary class="sync-run-summary">
+            <div class="sync-run-left">
+              <span class="sync-run-date">${esc(formatFullDateTime(run.synced_at))}</span>
+              <span class="sync-run-badge ${run.new_count === 0 ? "zero" : ""}">${esc(t("newFetched")(run.new_count))}</span>
+              <span style="font-size:11.5px;color:var(--text-muted)">${esc(t("totalAfter")(run.total_posts))}</span>
+            </div>
+            <div class="sync-run-cats">${cats || "—"}</div>
+          </summary>
+          ${items.length ? `<div class="sync-run-items">${moreNote}${itemsHtml}</div>` : ""}
+        </details>
+      `;
+    }).join("");
+    runsBox.querySelectorAll(".sync-item-row").forEach((el) => {
+      el.addEventListener("click", () => openDetailDrawer(el.dataset.ts));
+    });
+  }
+
+  // Recent Daily Arrivals (grouped by local date for last 14 active days)
+  const dailyBox = $("#dailyArrivalsList");
+  const byDay = new Map();
+  for (const p of state.allPosts || []) {
+    const d = new Date(p.created_at);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key).push(p);
+  }
+  const dayKeys = Array.from(byDay.keys()).sort((a, b) => b.localeCompare(a)).slice(0, 14);
+  if (!dayKeys.length) {
+    dailyBox.innerHTML = `<div style="color:var(--text-muted);padding:12px">${esc(t("noResults"))}</div>`;
+  } else {
+    dailyBox.innerHTML = dayKeys.map((day, idx) => {
+      const list = byDay.get(day);
+      const l1Map = {};
+      for (const p of list) l1Map[p.l1_category] = (l1Map[p.l1_category] || 0) + 1;
+      const cats = Object.entries(l1Map)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `<span style="color:${l1Color(k)};font-weight:600">${esc(l1Display(k))} ${v}</span>`)
+        .join(" · ");
+      const rowsHtml = list.map((p) => {
+        const col = l1Color(p.l1_category);
+        return `
+          <div class="sync-item-row" data-ts="${esc(p.ts)}">
+            <span class="l1-badge" style="background:${col}22;color:${col};border:1px solid ${col}44">${esc(l1Display(p.l1_category))}</span>
+            <span class="sync-item-title">${esc(p.title)}</span>
+            <span style="font-size:11px;color:var(--text-muted);white-space:nowrap">${p.country ? `${countryFlag(p.country_code)} ${esc(p.country)}` : ""}</span>
+          </div>
+        `;
+      }).join("");
+      return `
+        <details class="sync-run-card" ${idx === 0 ? "open" : ""}>
+          <summary class="sync-run-summary">
+            <div class="sync-run-left">
+              <span class="sync-run-date">${esc(day)}</span>
+              <span class="sync-run-badge">${list.length} ${esc(t("itemsUnit"))}</span>
+            </div>
+            <div class="sync-run-cats">${cats}</div>
+          </summary>
+          <div class="sync-run-items">${rowsHtml}</div>
+        </details>
+      `;
+    }).join("");
+    dailyBox.querySelectorAll(".sync-item-row").forEach((el) => {
+      el.addEventListener("click", () => openDetailDrawer(el.dataset.ts));
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Events & Live SSE Stream
 // ---------------------------------------------------------------------------
 function bindEvents() {
   $$(".nav-tab").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
+  $("#syncMeta").addEventListener("click", () => switchView(state.view === "history" ? "feed" : "history"));
+  $("#btnBackToFeed").addEventListener("click", () => switchView("feed"));
   $("#btnTheme").addEventListener("click", () => applyTheme(state.theme === "light" ? "dark" : "light"));
   $$(".lang-opt").forEach((b) => b.addEventListener("click", () => applyLanguage(b.dataset.lang)));
 

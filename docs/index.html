@@ -42,7 +42,7 @@
         <button class="lang-opt active" data-lang="ko">한국어</button>
         <button class="lang-opt" data-lang="en">English</button>
       </div>
-      <span class="sync-meta" id="syncMeta">Syncing...</span>
+      <button class="sync-meta-btn" id="syncMeta" title="수집 이력 보기 / View sync history">Syncing...</button>
       <button class="btn btn-ghost" id="btnTheme" title="라이트/다크 모드 전환">☾ Dark</button>
       <button class="btn btn-ghost" id="btnSync" title="Slack 최신 공고 즉시 동기화">↻ <span data-i18n="btnSync">동기화</span></button>
       <button class="btn btn-ghost" id="btnBackfill" title="과거 공고 최대 800건까지 불러오기">⇣ <span data-i18n="btnBackfill">과거수집</span></button>
@@ -243,6 +243,39 @@
         </div>
         <div id="edaHeatmap" class="heatmap-wrap"></div>
       </div>
+    </div>
+  </main>
+
+  <!-- VIEW 4: SYNC HISTORY (accessible via clicking the Last Synced timestamp) -->
+  <main class="view" id="view-history">
+    <div class="history-wrap">
+      <div class="history-header">
+        <div>
+          <h2 class="history-title" data-i18n="historyTitle">수집 이력</h2>
+          <p class="history-sub" data-i18n="historySub">매일 자동 수집된 실행 기록과 신규 공고 내역을 확인할 수 있습니다.</p>
+        </div>
+        <button class="btn btn-ghost" id="btnBackToFeed" data-i18n="backToFeed">← 피드로 돌아가기</button>
+      </div>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" data-i18n="syncRunsTitle">자동 수집 실행 로그</div>
+            <div class="card-sub" data-i18n="syncRunsSub">실행 시각, 신규 수집 건수, 카테고리별 분포 및 수집된 공고 목록</div>
+          </div>
+        </div>
+        <div id="syncRunsList" class="sync-runs-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" data-i18n="dailyArrivalsTitle">최근 일자별 신규 공고</div>
+            <div class="card-sub" data-i18n="dailyArrivalsSub">최근 14일간 날짜별로 도착한 공고 요약 (클릭하여 원문 보기)</div>
+          </div>
+        </div>
+        <div id="dailyArrivalsList" class="sync-runs-list"></div>
+      </section>
     </div>
   </main>
 

@@ -25,6 +25,7 @@ import classifier
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 DOCS_DATA_DIR = os.path.join(ROOT_DIR, "docs", "data")
 POSTS_JSON_PATH = os.path.join(DOCS_DATA_DIR, "posts.json")
+SYNC_LOG_PATH = os.path.join(DOCS_DATA_DIR, "sync_log.json")
 
 
 def _load_env_file() -> None:
@@ -277,21 +278,55 @@ def main() -> None:
     max_pages = 1 if oldest else 4
 
     fetched = fetch_slack_messages(token, channel_id, oldest=oldest, max_pages=max_pages)
-    new_count = 0
+    new_items: list[dict[str, Any]] = []
     for rec in fetched:
         if rec["ts"] not in existing_by_ts:
-            new_count += 1
+            new_items.append(rec)
         existing_by_ts[rec["ts"]] = rec
+    new_items.sort(key=lambda x: -x["ts_float"])
+    new_count = len(new_items)
 
     posts = sorted(existing_by_ts.values(), key=lambda x: -x["ts_float"])
     stats = compute_stats(posts)
     globe = compute_globe(posts)
     now_iso = datetime.now(timezone.utc).isoformat()
 
+    # Append to sync_log.json (keep latest 180 runs)
+    sync_log: list[dict[str, Any]] = []
+    if os.path.exists(SYNC_LOG_PATH):
+        with open(SYNC_LOG_PATH, "r", encoding="utf-8") as f:
+            sync_log = json.load(f)
+    by_l1: dict[str, int] = {}
+    for item in new_items:
+        by_l1[item["l1_category"]] = by_l1.get(item["l1_category"], 0) + 1
+    sync_log.insert(
+        0,
+        {
+            "synced_at": now_iso,
+            "new_count": new_count,
+            "total_posts": len(posts),
+            "by_l1": by_l1,
+            "items": [
+                {
+                    "ts": it["ts"],
+                    "title": it["title"],
+                    "l1_category": it["l1_category"],
+                    "l2_subcategory": it["l2_subcategory"],
+                    "country": it.get("country") or "",
+                    "country_code": it.get("country_code") or "",
+                    "deadline": it.get("deadline"),
+                }
+                for it in new_items[:50]
+            ],
+        },
+    )
+    sync_log = sync_log[:180]
+
     write_json(POSTS_JSON_PATH, posts)
     write_json(os.path.join(DOCS_DATA_DIR, "stats.json"), stats)
     write_json(os.path.join(DOCS_DATA_DIR, "globe.json"), globe)
     write_json(os.path.join(DOCS_DATA_DIR, "taxonomy.json"), classifier.TAXONOMY)
+    write_json(SYNC_LOG_PATH, sync_log)
     write_json(
         os.path.join(DOCS_DATA_DIR, "status.json"),
         {
