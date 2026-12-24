@@ -77,6 +77,10 @@ const I18N = {
     showingTopItems: (shown, total) => `신규 ${total}건 중 최신 ${shown}건 표시`,
     copyLink: "링크 복사",
     linkCopied: "공유 링크가 클립보드에 복사되었습니다!",
+    bodyLabel: "공고 본문",
+    bodyFormatted: "정돈 보기",
+    bodyRaw: "원문",
+    legalDisclaimer: "법적 고지 / 기밀 안내 접어두기",
   },
   en: {
     tabFeed: "Feed",
@@ -154,6 +158,10 @@ const I18N = {
     showingTopItems: (shown, total) => `Showing latest ${shown} of ${total} new items`,
     copyLink: "Copy link",
     linkCopied: "Shareable link copied to clipboard!",
+    bodyLabel: "Announcement Body",
+    bodyFormatted: "Polished",
+    bodyRaw: "Raw",
+    legalDisclaimer: "Legal / Confidentiality Disclaimer",
   },
 };
 
@@ -166,6 +174,7 @@ const state = {
   syncLog: [],
   theme: localStorage.getItem("rw_theme") || "light",
   lang: localStorage.getItem("rw_lang") || "ko",
+  bodyMode: "polished",
   selectedTs: null,
   lastStatus: null,
   feedItems: [],
@@ -716,8 +725,203 @@ async function loadFeed(updateUrl = true) {
 }
 
 // ---------------------------------------------------------------------------
-// Detail Drawer
+// Detail Drawer & Polished Email Formatter
 // ---------------------------------------------------------------------------
+function shortUrlLabel(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    const host = u.hostname.replace(/^www\./, "");
+    const path = u.pathname.replace(/\/$/, "");
+    if (!path || path === "") return host;
+    const shortPath = path.length > 26 ? path.slice(0, 24) + "…" : path;
+    return `${host}${shortPath}`;
+  } catch {
+    return rawUrl.length > 36 ? rawUrl.slice(0, 34) + "…" : rawUrl;
+  }
+}
+
+function formatInlineRich(text) {
+  // 1. Pre-normalize angle-bracket duplicate URLs & mailto patterns before escaping
+  let s = String(text || "");
+  // Deduplicate "<https://foo>, https://foo" or "<https://foo> https://foo"
+  s = s.replace(/<(https?:\/\/[^>\s]+)>[,\s]*\1/gi, "$1");
+  // Turn "Word<https://...>" into "Word <https://...>" so word & link separate cleanly
+  s = s.replace(/([^\s<])<(https?:\/\/[^>\s]+)>/gi, "$1 $2");
+  s = s.replace(/<(https?:\/\/[^>\s]+)>/gi, "$1");
+  // Deduplicate "email@x.com <mailto:email@x.com>"
+  s = s.replace(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\s*<mailto:\1>/gi, "$1");
+  s = s.replace(/<mailto:([^>\s]+)>/gi, "$1");
+  // Remove mailing list boilerplate artifacts like "[robotics-worldwide]"
+  s = s.replace(/\s+\*/g, " *");
+
+  // 2. Escape HTML
+  s = esc(s);
+
+  // 3. Bold *text* (only clean single-line emphasis, avoiding stray asterisks)
+  s = s.replace(/(^|[\s(])\*([^*\n]{2,90}?)\*(?=[\s.,;:!?)}\]]|$)/g, "$1<strong>$2</strong>");
+
+  // 4. Replace URLs with clean inline pill links
+  s = s.replace(/(https?:\/\/[^\s<>"')]+)/gi, (match) => {
+    const clean = match.replace(/[.,;:!?)]+$/, "");
+    const trail = match.slice(clean.length);
+    return `<a class="inline-link" href="${clean}" target="_blank" rel="noopener" title="${clean}">${esc(shortUrlLabel(clean))} ↗</a>${trail}`;
+  });
+
+  // 5. Replace email addresses with mailto links (avoid touching already-linked hrefs)
+  s = s.replace(/(^|[\s(>:])([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, (m, pre, addr) => {
+    return `${pre}<a class="inline-mail" href="mailto:${addr}">✉ ${addr}</a>`;
+  });
+
+  return s;
+}
+
+function formatEmailBodyHtml(rawBody) {
+  if (!rawBody) return `<p style="color:var(--text-muted)">(No body text)</p>`;
+  let text = rawBody.replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\u00a0/g, " ");
+
+  // Strip mailing list footer ("___...\nrobotics-worldwide mailing list...")
+  text = text.replace(/\n_{10,}\s*\n[\s\S]*robotics-worldwide[\s\S]*$/i, "").trim();
+
+  // Fix orphaned bullet lines: "  *\n\n    Bullet text" -> "• Bullet text"
+  text = text.replace(/^[ \t]*([•*+\-–—])[ \t]*\n(?:[ \t]*\n)*[ \t]+(?=\S)/gm, "• ");
+
+  // Split off legal confidentiality disclaimers at the end into a collapsible block
+  let disclaimer = "";
+  const discMatch = text.match(/\n{1,3}((?:Le informazioni trasmesse|The information transmitted is intended only|CONFIDENTIALITY NOTICE|This e-?mail(?: message)? (?:and any attachments )?(?:is|are) intended only)[\s\S]+)$/i);
+  if (discMatch && discMatch.index > 200) {
+    disclaimer = discMatch[1].trim();
+    text = text.slice(0, discMatch.index).trim();
+  }
+
+  // Split off email signature ("-- \n" or "-----\n")
+  let signature = "";
+  const sigMatch = text.match(/\n(?:-- ?|-{6,})\s*\n([\s\S]{10,900})$/);
+  if (sigMatch && sigMatch.index > 180) {
+    signature = sigMatch[1].trim();
+    text = text.slice(0, sigMatch.index).trim();
+  }
+
+  const lines = text.split("\n");
+  const blocks = [];
+  let paraBuf = [];
+  let listBuf = [];
+
+  const flushPara = () => {
+    if (!paraBuf.length) return;
+    const joined = paraBuf.join(" ").replace(/\s{2,}/g, " ").trim();
+    if (joined) blocks.push({ type: "p", text: joined });
+    paraBuf = [];
+  };
+  const flushList = () => {
+    if (!listBuf.length) return;
+    blocks.push({ type: "ul", items: listBuf });
+    listBuf = [];
+  };
+
+  const isBullet = (l) => /^\s*(?:[•*+–—]|-(?=\s+)|\d{1,2}[.)](?=\s+))\s+(.+)$/.exec(l);
+  const isDivider = (l) => /^\s*[-=_*]{5,}\s*$/.test(l);
+  const isHeading = (l) => {
+    const t = l.trim();
+    if (t.length < 3 || t.length > 72) return false;
+    if (/https?:\/\//i.test(t)) return false;
+    if (/^(dear|hi|hello|best|kind|regards|sincerely|cheers|thank)/i.test(t)) return false;
+    // Ends with colon (e.g., "Important Dates:", "Technical Scope:", "How to Apply:")
+    if (t.endsWith(":") && t.split(/\s+/).length <= 8) return true;
+    // Short ALL CAPS heading
+    if (/^[A-Z0-9\s&/\-]{4,50}$/.test(t) && /[A-Z]{3}/.test(t)) return true;
+    return false;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+
+    if (!trimmed) {
+      flushPara();
+      // Keep list open across a single blank line if the next non-empty line is also a bullet
+      const nextNonEmpty = lines.slice(i + 1).find((x) => x.trim().length > 0);
+      if (!nextNonEmpty || !isBullet(nextNonEmpty)) {
+        flushList();
+      }
+      continue;
+    }
+
+    if (isDivider(trimmed)) {
+      flushPara();
+      flushList();
+      blocks.push({ type: "hr" });
+      continue;
+    }
+
+    const bm = isBullet(rawLine);
+    if (bm) {
+      flushPara();
+      listBuf.push(bm[1].trim());
+      continue;
+    }
+
+    // Continuation line of an active bullet item (indented or wrapped short line)
+    if (listBuf.length && !isHeading(trimmed) && (/^\s{2,}/.test(rawLine) || listBuf[listBuf.length - 1].length < 85)) {
+      const prev = listBuf[listBuf.length - 1];
+      if (!/[.!?]$/.test(prev) || /^\s{2,}/.test(rawLine)) {
+        listBuf[listBuf.length - 1] = `${prev} ${trimmed}`;
+        continue;
+      }
+    }
+
+    flushList();
+
+    if (isHeading(trimmed)) {
+      flushPara();
+      blocks.push({ type: "h4", text: trimmed.replace(/:$/, "") });
+      continue;
+    }
+
+    // Greeting / sign-off standalone lines stay their own paragraph
+    if (/^(dear |hello |hi |best regards|kind regards|warm regards|sincerely|cheers|best,)/i.test(trimmed) && trimmed.length < 75) {
+      flushPara();
+      blocks.push({ type: "p", text: trimmed });
+      continue;
+    }
+
+    // Unwrap soft 72-char email wraps into smooth flowing paragraphs
+    paraBuf.push(trimmed);
+    // If line is very short and ends with sentence punctuation, likely an intentional paragraph break
+    if (trimmed.length < 52 && /[.!?]$/.test(trimmed)) {
+      flushPara();
+    }
+  }
+  flushPara();
+  flushList();
+
+  let html = blocks
+    .map((b) => {
+      if (b.type === "h4") return `<h4 class="email-heading">${formatInlineRich(b.text)}</h4>`;
+      if (b.type === "hr") return `<hr class="email-hr" />`;
+      if (b.type === "ul") {
+        return `<ul class="email-list">${b.items.map((it) => `<li>${formatInlineRich(it)}</li>`).join("")}</ul>`;
+      }
+      return `<p>${formatInlineRich(b.text)}</p>`;
+    })
+    .join("");
+
+  if (signature) {
+    const sigHtml = signature
+      .split(/\n+/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => formatInlineRich(l))
+      .join("<br />");
+    html += `<div class="email-sig">${sigHtml}</div>`;
+  }
+
+  if (disclaimer) {
+    html += `<details class="email-disclaimer"><summary>${esc(t("legalDisclaimer"))}</summary><p style="margin-top:6px">${esc(disclaimer)}</p></details>`;
+  }
+
+  return html;
+}
+
 function linkify(text) {
   return esc(text).replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 }
@@ -761,8 +965,27 @@ async function openDetailDrawer(ts, updateUrl = true) {
     </div>
     ${post.topics?.length ? `<div class="topic-row">${post.topics.map((t) => `<span class="topic-tag">${esc(t)}</span>`).join("")}</div>` : ""}
     ${linksHtml ? `<div class="drawer-links">${linksHtml}</div>` : ""}
-    <div class="drawer-body-text">${linkify(post.body || "(No body text)")}</div>
+    <div class="drawer-body-head">
+      <span class="drawer-body-label">${esc(t("bodyLabel"))}</span>
+      <div class="body-mode-toggle">
+        <button class="body-mode-btn ${state.bodyMode === "polished" ? "active" : ""}" data-bmode="polished">${esc(t("bodyFormatted"))}</button>
+        <button class="body-mode-btn ${state.bodyMode === "raw" ? "active" : ""}" data-bmode="raw">${esc(t("bodyRaw"))}</button>
+      </div>
+    </div>
+    <div class="drawer-body-text ${state.bodyMode === "raw" ? "is-raw" : ""}" id="drawerBodyBox">
+      ${state.bodyMode === "raw" ? linkify(post.body || "(No body text)") : formatEmailBodyHtml(post.body)}
+    </div>
   `;
+
+  $("#drawerContent").querySelectorAll(".body-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.bodyMode = btn.dataset.bmode;
+      $("#drawerContent").querySelectorAll(".body-mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.bmode === state.bodyMode));
+      const box = $("#drawerBodyBox");
+      box.classList.toggle("is-raw", state.bodyMode === "raw");
+      box.innerHTML = state.bodyMode === "raw" ? linkify(post.body || "(No body text)") : formatEmailBodyHtml(post.body);
+    });
+  });
 
   $("#detailDrawer").hidden = false;
   document.body.classList.add("drawer-open");
