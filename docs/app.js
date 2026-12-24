@@ -61,7 +61,7 @@ const I18N = {
     metaOrg: "기관 / 학회",
     openInSlack: "# Slack에서 열기",
     unspecified: "미지정",
-    syncedAt: (t) => `동기화 ${t}`,
+    syncedAt: (t) => `최종 동기화 ${t}`,
     themeToDark: "☾ 다크",
     themeToLight: "☀ 라이트",
   },
@@ -125,7 +125,7 @@ const I18N = {
     metaOrg: "Institution / Venue",
     openInSlack: "# Open in Slack",
     unspecified: "Unspecified",
-    syncedAt: (t) => `Synced ${t}`,
+    syncedAt: (t) => `Last synced ${t}`,
     themeToDark: "☾ Dark",
     themeToLight: "☀ Light",
   },
@@ -435,10 +435,15 @@ function renderSyncStatus(status) {
   state.lastStatus = status;
   if (status.last_sync_at) {
     const dt = new Date(status.last_sync_at);
+    const yyyy = dt.getFullYear();
+    const mo = String(dt.getMonth() + 1).padStart(2, "0");
+    const dd = String(dt.getDate()).padStart(2, "0");
     const hh = String(dt.getHours()).padStart(2, "0");
     const mm = String(dt.getMinutes()).padStart(2, "0");
-    const ss = String(dt.getSeconds()).padStart(2, "0");
-    $("#syncMeta").textContent = t("syncedAt")(`${hh}:${mm}:${ss}`);
+    const formatted = state.lang === "ko"
+      ? `${yyyy}년 ${mo}월 ${dd}일 ${hh}:${mm}`
+      : `${yyyy}-${mo}-${dd} ${hh}:${mm}`;
+    $("#syncMeta").textContent = t("syncedAt")(formatted);
   } else {
     $("#syncMeta").textContent = status.status;
   }
