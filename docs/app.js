@@ -41,6 +41,8 @@ const I18N = {
     hotspotsTitle: (n) => `글로벌 핫스팟 (${n}건 매핑)`,
     hotspotsSub: "지구본 핀이나 아래 도시를 클릭해 공고를 확인하세요",
     cityPostsSub: (n) => `이 지역의 공고 ${n}건`,
+    allInCountry: (c, n) => `${c} 전체 보기 (${n}건)`,
+    countryWideSuffix: "기타 지역",
     clickPinHint: "핀을 클릭하면 공고 목록이 열립니다",
     edaTimelineTitle: "주간 카테고리별 공고 추이",
     edaTimelineSub: "전체 수집 기간 주간 카테고리별 공고 발생량",
@@ -130,6 +132,8 @@ const I18N = {
     hotspotsTitle: (n) => `Global Hotspots (${n} mapped)`,
     hotspotsSub: "Click any city below or pin on the 3D globe",
     cityPostsSub: (n) => `${n} announcement(s) from this location`,
+    allInCountry: (c, n) => `All in ${c} (${n})`,
+    countryWideSuffix: "Country-wide",
     clickPinHint: "Click pin to view announcements",
     edaTimelineTitle: "Weekly Announcement Volume by Category",
     edaTimelineSub: "Full-history weekly announcement volume by category",
@@ -1260,23 +1264,46 @@ function renderGlobeHotspots() {
   });
 }
 
-function renderGlobeClusterPosts(cluster) {
-  $("#inspectorTitle").textContent = `${countryFlag(cluster.country_code)} ${cluster.label}`;
-  $("#inspectorSub").textContent = t("cityPostsSub")(cluster.total);
+function renderGlobeClusterPosts(cluster, wholeCountry = false) {
+  const showWholeCountry = wholeCountry || !cluster.city;
+  let posts = cluster.posts;
+  let titleText = `${countryFlag(cluster.country_code)} ${cluster.label}`;
+
+  if (showWholeCountry && cluster.country && state.globeData) {
+    posts = state.globeData.clusters
+      .filter((c) => c.country === cluster.country)
+      .flatMap((c) => c.posts.map((p) => ({ ...p, _city: c.city })))
+      .sort((a, b) => Number(b.ts) - Number(a.ts));
+    titleText = `${countryFlag(cluster.country_code)} ${cluster.country}`;
+  }
+
+  const countryTotal = cluster.country && state.globeData
+    ? state.globeData.clusters.filter((c) => c.country === cluster.country).reduce((s, c) => s + c.total, 0)
+    : posts.length;
+
+  $("#inspectorTitle").textContent = titleText;
+  const subEl = $("#inspectorSub");
+  if (!showWholeCountry && cluster.country && countryTotal > posts.length) {
+    subEl.innerHTML = `${esc(t("cityPostsSub")(posts.length))} · <button class="link-btn" id="btnAllInCountry">${esc(t("allInCountry")(cluster.country, countryTotal))}</button>`;
+    $("#btnAllInCountry").addEventListener("click", () => renderGlobeClusterPosts(cluster, true));
+  } else {
+    subEl.textContent = t("cityPostsSub")(posts.length);
+  }
   $("#btnInspectorReset").hidden = false;
 
   const body = $("#inspectorBody");
-  body.innerHTML = cluster.posts.map((p) => {
+  body.innerHTML = posts.map((p) => {
     const color = l1Color(p.l1_category);
+    const subPlace = [p._city, p.institution].filter(Boolean).join(" · ");
     return `
       <div class="globe-post-item" data-ts="${esc(p.ts)}">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px">
-          <span class="l1-badge" style="background:${color}22;color:${color};border:1px solid ${color}44">${esc(p.l1_category)} · ${esc(p.l2_subcategory)}</span>
+          <span class="l1-badge" style="background:${color}22;color:${color};border:1px solid ${color}44">${esc(l1Display(p.l1_category))} · ${esc(l2Display(p.l1_category, p.l2_subcategory))}</span>
           <span class="col-date">${formatShortDate(p.created_at)}</span>
         </div>
         <div style="font-weight:600;font-size:12.5px;color:var(--title-color);margin-bottom:4px">${esc(p.title)}</div>
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--text-muted)">
-          <span>${esc(p.institution || "")}</span>
+          <span>${esc(subPlace)}</span>
           ${p.deadline ? deadlineBadge(p.deadline) : ""}
         </div>
       </div>
