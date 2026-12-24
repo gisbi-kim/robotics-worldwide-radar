@@ -1018,9 +1018,11 @@ function renderEDA() {
     dlBox.querySelectorAll(".dl-row").forEach((r) => r.addEventListener("click", () => openDetailDrawer(r.dataset.ts)));
   }
 
-  // 4. Top Topics Horizontal Bar
-  const topTopics = stats.topics.slice(0, 12);
-  state.charts.topics = new Chart($("#chartTopics"), {
+  // 4. Top Topics Horizontal Bar (show all topics with dynamic height)
+  const topTopics = stats.topics;
+  const topicsCanvas = $("#chartTopics");
+  topicsCanvas.parentElement.style.height = `${Math.max(320, topTopics.length * 25)}px`;
+  state.charts.topics = new Chart(topicsCanvas, {
     type: "bar",
     data: {
       labels: topTopics.map(([t]) => t),
@@ -1033,7 +1035,7 @@ function renderEDA() {
       plugins: { legend: { display: false } },
       scales: {
         x: { ticks: { color: tickColor }, grid: { color: gridColor } },
-        y: { ticks: { color: labelColor, font: { size: 11 } }, grid: { display: false } },
+        y: { ticks: { color: labelColor, font: { size: 11 }, autoSkip: false }, grid: { display: false } },
       },
       onClick: (_, els) => {
         if (!els.length) return;
@@ -1045,9 +1047,11 @@ function renderEDA() {
     },
   });
 
-  // 5. Top Countries Horizontal Bar
-  const topCountries = stats.countries.slice(0, 12);
-  state.charts.countries = new Chart($("#chartCountries"), {
+  // 5. Top Countries Horizontal Bar (show top 25 countries with dynamic height)
+  const topCountries = stats.countries.slice(0, 25);
+  const countriesCanvas = $("#chartCountries");
+  countriesCanvas.parentElement.style.height = `${Math.max(320, topCountries.length * 24)}px`;
+  state.charts.countries = new Chart(countriesCanvas, {
     type: "bar",
     data: {
       labels: topCountries.map(([c]) => c),
@@ -1060,7 +1064,7 @@ function renderEDA() {
       plugins: { legend: { display: false } },
       scales: {
         x: { ticks: { color: tickColor }, grid: { color: gridColor } },
-        y: { ticks: { color: labelColor, font: { size: 11 } }, grid: { display: false } },
+        y: { ticks: { color: labelColor, font: { size: 11 }, autoSkip: false }, grid: { display: false } },
       },
       onClick: (_, els) => {
         if (!els.length) return;
