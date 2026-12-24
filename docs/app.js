@@ -185,6 +185,39 @@ const I18N = {
   },
 };
 
+function detectInitialLang() {
+  const params = new URLSearchParams(window.location.search);
+  const urlLang = params.get("lang");
+  if (urlLang === "ko" || urlLang === "en") return urlLang;
+
+  const saved = localStorage.getItem("rw_lang");
+  if (saved === "ko" || saved === "en") return saved;
+
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    if (tz === "Asia/Seoul" || tz === "ROK") return "ko";
+  } catch {}
+  const navLangs = [navigator.language, ...(navigator.languages || [])].filter(Boolean);
+  if (navLangs.some((l) => String(l).toLowerCase().startsWith("ko"))) return "ko";
+  return "en";
+}
+
+async function maybeDetectKoreaByIp() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("lang") || localStorage.getItem("rw_lang") || state.lang === "ko") return;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const res = await fetch("https://api.country.is/", { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.country === "KR" && !localStorage.getItem("rw_lang")) {
+      applyLanguage("ko", false);
+    }
+  } catch {}
+}
+
 const state = {
   view: "feed",
   mode: "static", // auto-detected: "api" (local server.py) or "static" (GitHub Pages)
@@ -193,7 +226,7 @@ const state = {
   rawGlobeData: null,
   syncLog: [],
   theme: localStorage.getItem("rw_theme") || "light",
-  lang: localStorage.getItem("rw_lang") || "en",
+  lang: detectInitialLang(),
   bodyMode: "polished",
   selectedTs: null,
   lastStatus: null,
@@ -288,10 +321,10 @@ function l2Display(l1, l2) {
   return state.lang === "ko" ? (meta.subcategories?.[l2] || l2) : l2;
 }
 
-function applyLanguage(lang) {
+function applyLanguage(lang, persist = true) {
   state.lang = lang;
   document.documentElement.lang = lang;
-  localStorage.setItem("rw_lang", lang);
+  if (persist) localStorage.setItem("rw_lang", lang);
   $$(".lang-opt").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
   $$("[data-i18n]").forEach((el) => {
     const val = t(el.dataset.i18n);
@@ -1629,7 +1662,7 @@ function bindEvents() {
   $("#syncMeta").addEventListener("click", () => switchView(state.view === "history" ? "feed" : "history"));
   $("#btnBackToFeed").addEventListener("click", () => switchView("feed"));
   $("#btnTheme").addEventListener("click", () => applyTheme(state.theme === "light" ? "dark" : "light"));
-  $$(".lang-opt").forEach((b) => b.addEventListener("click", () => applyLanguage(b.dataset.lang)));
+  $$(".lang-opt").forEach((b) => b.addEventListener("click", () => applyLanguage(b.dataset.lang, true)));
 
   $("#kpiDeadlinesCard").addEventListener("click", () => {
     state.filters.deadline = "upcoming";
@@ -1785,9 +1818,10 @@ function connectSSE() {
 _suppressUrlSync = true;
 readUrlState();
 applyTheme(state.theme);
-applyLanguage(state.lang);
+applyLanguage(state.lang, false);
 syncFilterChipsUI();
 switchView(state.view, false);
 _suppressUrlSync = false;
 bindEvents();
 loadBootstrap();
+maybeDetectKoreaByIp();
