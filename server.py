@@ -208,7 +208,7 @@ class RadarHandler(SimpleHTTPRequestHandler):
             return
 
         if path == "/api/globe":
-            self._send_json(db.get_globe_data(l1_filter=q1("l1")))
+            self._send_json(db.get_globe_data(l1_filter=q1("l1"), upcoming_only=q1("upcoming") == "1"))
             return
 
         if path == "/api/stream":

@@ -35,6 +35,7 @@ const I18N = {
     noResults: "조건에 맞는 공고가 없습니다.",
     rotateOn: "⟳ 회전: 켜짐",
     rotateOff: "⟳ 회전: 꺼짐",
+    globeUpcoming: "⏰ 마감 예정만",
     resetView: "⌖ 시점 초기화",
     allHotspotsBtn: "← 전체 핫스팟",
     hotspotsTitle: (n) => `글로벌 핫스팟 (${n}건 매핑)`,
@@ -123,6 +124,7 @@ const I18N = {
     noResults: "No matching announcements found.",
     rotateOn: "⟳ Rotate: ON",
     rotateOff: "⟳ Rotate: OFF",
+    globeUpcoming: "⏰ Open Deadlines",
     resetView: "⌖ Reset View",
     allHotspotsBtn: "← All Hotspots",
     hotspotsTitle: (n) => `Global Hotspots (${n} mapped)`,
@@ -198,6 +200,7 @@ const state = {
   globeInstance: null,
   globeAutoRotate: true,
   globeL1: "",
+  globeUpcoming: false,
   charts: {},
   filters: {
     q: "",
@@ -292,6 +295,11 @@ function applyLanguage(lang) {
   });
   $("#searchInput").placeholder = t("searchPlaceholder");
   $("#btnToggleRotate").textContent = state.globeAutoRotate ? t("rotateOn") : t("rotateOff");
+  const gUp = $("#btnGlobeUpcoming");
+  if (gUp) {
+    gUp.textContent = t("globeUpcoming");
+    gUp.classList.toggle("active", state.globeUpcoming);
+  }
   $("#btnResetGlobe").textContent = t("resetView");
   $("#btnInspectorReset").textContent = t("allHotspotsBtn");
   const psSel = $("#pageSizeSelect");
@@ -405,6 +413,7 @@ function syncUrlState(push = false) {
   if (state.page > 1) params.set("page", String(state.page));
   if (state.pageSize !== 100) params.set("size", String(state.pageSize));
   if (state.view === "globe" && state.globeL1) params.set("gl1", state.globeL1);
+  if (state.view === "globe" && state.globeUpcoming) params.set("gdl", "1");
   if (state.selectedTs) params.set("post", state.selectedTs);
   if (state.lang && state.lang !== "en") params.set("lang", state.lang);
 
@@ -438,6 +447,7 @@ function readUrlState() {
     sort: params.get("sort") === "deadline" ? "deadline" : "newest",
   };
   state.globeL1 = params.get("gl1") || "";
+  state.globeUpcoming = params.get("gdl") === "1";
   state.selectedTs = params.get("post") || null;
   state.page = Math.max(1, Number(params.get("page") || "1") || 1);
   const urlSize = Number(params.get("size") || "0");
@@ -450,6 +460,7 @@ function goHome() {
   state.filters = { q: "", l1: "", l2: "", topic: "", country: "", deadline: "", days: 0, sort: "newest" };
   state.page = 1;
   state.globeL1 = "";
+  state.globeUpcoming = false;
   $("#searchInput").value = "";
   closeDetailDrawer(false);
   switchView("feed", false);
@@ -531,19 +542,27 @@ function filterStaticPosts() {
   return { total, items: items.slice(start, start + state.pageSize) };
 }
 
-function filterStaticGlobe(l1Filter) {
-  if (!l1Filter) return state.rawGlobeData;
+function filterStaticGlobe(l1Filter, upcomingOnly) {
+  if (!l1Filter && !upcomingOnly) return state.rawGlobeData;
+  const todayStr = new Date().toISOString().slice(0, 10);
   const clusters = [];
   let totalMapped = 0;
   for (const c of state.rawGlobeData.clusters) {
-    const posts = c.posts.filter((p) => p.l1_category === l1Filter);
+    const posts = c.posts.filter((p) => {
+      if (l1Filter && p.l1_category !== l1Filter) return false;
+      if (upcomingOnly && (!p.deadline || p.deadline < todayStr)) return false;
+      return true;
+    });
     if (!posts.length) continue;
     totalMapped += posts.length;
+    const by_l1 = {};
+    for (const p of posts) by_l1[p.l1_category] = (by_l1[p.l1_category] || 0) + 1;
+    const dominant_l1 = Object.entries(by_l1).sort((a, b) => b[1] - a[1])[0][0];
     clusters.push({
       ...c,
       total: posts.length,
-      by_l1: { [l1Filter]: posts.length },
-      dominant_l1: l1Filter,
+      by_l1,
+      dominant_l1,
       posts,
     });
   }
@@ -1113,10 +1132,18 @@ function closeDetailDrawer(updateUrl = true) {
 // ---------------------------------------------------------------------------
 async function initOrUpdateGlobe() {
   if (state.mode === "static") {
-    state.globeData = filterStaticGlobe(state.globeL1);
+    state.globeData = filterStaticGlobe(state.globeL1, state.globeUpcoming);
   } else {
-    const qs = state.globeL1 ? `?l1=${encodeURIComponent(state.globeL1)}` : "";
+    const p = new URLSearchParams();
+    if (state.globeL1) p.set("l1", state.globeL1);
+    if (state.globeUpcoming) p.set("upcoming", "1");
+    const qs = p.toString() ? `?${p.toString()}` : "";
     state.globeData = await api(`/api/globe${qs}`);
+  }
+  const gUp = $("#btnGlobeUpcoming");
+  if (gUp) {
+    gUp.textContent = t("globeUpcoming");
+    gUp.classList.toggle("active", state.globeUpcoming);
   }
   renderGlobeControls();
   renderGlobeHotspots();
@@ -1650,6 +1677,11 @@ function bindEvents() {
   });
 
   $("#btnInspectorReset").addEventListener("click", renderGlobeHotspots);
+  $("#btnGlobeUpcoming").addEventListener("click", () => {
+    state.globeUpcoming = !state.globeUpcoming;
+    syncUrlState(false);
+    initOrUpdateGlobe();
+  });
   $("#btnToggleRotate").addEventListener("click", () => {
     state.globeAutoRotate = !state.globeAutoRotate;
     $("#btnToggleRotate").textContent = state.globeAutoRotate ? t("rotateOn") : t("rotateOff");

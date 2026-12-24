@@ -335,17 +335,21 @@ def get_stats() -> dict[str, Any]:
     }
 
 
-def get_globe_data(l1_filter: str = "") -> dict[str, Any]:
+def get_globe_data(l1_filter: str = "", upcoming_only: bool = False) -> dict[str, Any]:
+    clauses = ["lat IS NOT NULL", "lng IS NOT NULL"]
+    params: list[Any] = []
+    if l1_filter:
+        clauses.append("l1_category = ?")
+        params.append(l1_filter)
+    if upcoming_only:
+        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        clauses.append("deadline IS NOT NULL AND deadline >= ?")
+        params.append(today_str)
     with _lock, _connect() as conn:
-        if l1_filter:
-            rows = conn.execute(
-                "SELECT * FROM posts WHERE lat IS NOT NULL AND lng IS NOT NULL AND l1_category = ? ORDER BY ts_float DESC",
-                (l1_filter,),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT * FROM posts WHERE lat IS NOT NULL AND lng IS NOT NULL ORDER BY ts_float DESC"
-            ).fetchall()
+        rows = conn.execute(
+            f"SELECT * FROM posts WHERE {' AND '.join(clauses)} ORDER BY ts_float DESC",
+            params,
+        ).fetchall()
 
     clusters: dict[tuple[float, float], dict[str, Any]] = {}
     for r in rows:
