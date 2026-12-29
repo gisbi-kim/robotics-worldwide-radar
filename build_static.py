@@ -144,6 +144,10 @@ def fetch_slack_messages(token: str, channel_id: str, oldest: str | None, max_pa
             raise RuntimeError(f"Slack API error: {data.get('error')}")
         msgs = data.get("messages", [])
         for m in msgs:
+            # Only forwarded mailing list mail belongs on the public site.
+            mail = (m.get("files") or [{}])[0]
+            if "robotics-worldwide" not in (mail.get("subject") or "").lower():
+                continue
             rec = classifier.parse_slack_message(m)
             if rec and not is_private_or_setup_message(rec):
                 records.append(sanitize_public_post(rec))
@@ -332,7 +336,7 @@ def main() -> None:
     full_backfill = "--full" in sys.argv
     token, channel_id = _get_slack_config()
     oldest = None if full_backfill else (max(existing_by_ts.keys(), key=float) if existing_by_ts else None)
-    max_pages = None if full_backfill else (1 if oldest else 4)
+    max_pages = None if full_backfill else (None if oldest else 4)
 
     fetched = fetch_slack_messages(token, channel_id, oldest=oldest, max_pages=max_pages)
     new_items: list[dict[str, Any]] = []
@@ -342,6 +346,13 @@ def main() -> None:
         existing_by_ts[rec["ts"]] = rec
     new_items.sort(key=lambda x: -x["ts_float"])
     new_count = len(new_items)
+
+    if not new_count and not full_backfill and os.path.exists(SYNC_LOG_PATH):
+        with open(SYNC_LOG_PATH, encoding="utf8") as stream:
+            log = json.load(stream)
+        if log and log[0]["synced_at"][:10] == datetime.now(timezone.utc).date().isoformat():
+            print("No new announcements")
+            return
 
     posts = sorted(existing_by_ts.values(), key=lambda x: -x["ts_float"])
     stats = compute_stats(posts)
