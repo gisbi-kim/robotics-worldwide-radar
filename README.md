@@ -21,7 +21,7 @@ A visual radar, fine-grained taxonomy browser, interactive **3D Globe**, and **E
 3. Go to **Settings → Pages**:
    - **Source**: Deploy from a branch
    - **Branch**: `main` / folder **`/docs`** → **Save**
-4. Go to **Actions → Robotics Worldwide sync → Run workflow** to verify the first automated sync. From then on, it updates automatically at minutes 09 and 39 of each hour, subject to Actions queue delays.
+4. Go to **Actions → Robotics Worldwide sync → Run workflow** to verify the first automated sync. From then on, it updates automatically once daily at 15:09 KST, subject to Actions queue delays.
 
 ## Local Development
 ```bash
